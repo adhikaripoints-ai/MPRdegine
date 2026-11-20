@@ -1,0 +1,330 @@
+import { SUBSCRIPTION_PLANS, getPlanById } from './subscriptionPlans';
+import {
+  basicAuthHeader,
+  hmacSha256Hex,
+  timingSafeEqual,
+  createProToken,
+  verifyProToken,
+} from './razorpayAuth';
+
+export interface RazorpayEnvConfig {
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_PLAN_ID_MONTHLY?: string;
+  RAZORPAY_PLAN_ID_YEARLY?: string;
+}
+
+export interface HandlerResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
+  const keyId = env.RAZORPAY_KEY_ID?.trim() || '';
+  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
+  const configured = Boolean(keyId.length > 5 && keySecret.length > 5);
+  const mode = !configured
+    ? 'unconfigured'
+    : keyId.startsWith('rzp_live_')
+    ? 'live'
+    : 'test';
+
+  const subscriptionsEnabled = Boolean(
+    env.RAZORPAY_PLAN_ID_MONTHLY?.trim() || env.RAZORPAY_PLAN_ID_YEARLY?.trim()
+  );
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      configured,
+      mode,
+      keyId: configured ? keyId : null,
+      subscriptionsEnabled,
+      plans: SUBSCRIPTION_PLANS,
+    },
+  };
+}
+
+export async function handleCreateCheckout(
+  rawBody: Record<string, unknown>,
+  env: RazorpayEnvConfig
+): Promise<HandlerResult> {
+  const keyId = env.RAZORPAY_KEY_ID?.trim() || '';
+  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
+
+  if (!keyId || !keySecret) {
+    return {
+      status: 503,
+      body: {
+        success: false,
+        code: 'RAZORPAY_NOT_CONFIGURED',
+        error:
+          'Razorpay API keys are not configured on the server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in your server/Cloudflare Variables and redeploy.',
+      },
+    };
+  }
+
+  const planId = typeof rawBody.planId === 'string' ? rawBody.planId : '';
+  const plan = getPlanById(planId);
+  if (!plan) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        code: 'INVALID_PLAN',
+        error: 'Please select a valid Pro Monthly or Pro Yearly plan.',
+      },
+    };
+  }
+
+  const customerName =
+    typeof rawBody.customerName === 'string' ? rawBody.customerName.trim().slice(0, 80) : '';
+  const customerEmail =
+    typeof rawBody.customerEmail === 'string' ? rawBody.customerEmail.trim().slice(0, 120) : '';
+  const customerPhone =
+    typeof rawBody.customerPhone === 'string' ? rawBody.customerPhone.trim().slice(0, 20) : '';
+
+  const razorpayPlanId =
+    plan.id === 'pro_monthly'
+      ? env.RAZORPAY_PLAN_ID_MONTHLY?.trim()
+      : env.RAZORPAY_PLAN_ID_YEARLY?.trim();
+
+  const authHeader = basicAuthHeader(keyId, keySecret);
+
+  try {
+    // Use Razorpay Subscriptions API when Plan IDs are configured, otherwise Orders API
+    if (razorpayPlanId) {
+      const subRes = await fetch('https://api.razorpay.com/v1/subscriptions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authHeader,
+        },
+        body: JSON.stringify({
+          plan_id: razorpayPlanId,
+          total_count: plan.id === 'pro_monthly' ? 12 : 5,
+          quantity: 1,
+          customer_notify: 1,
+          notes: {
+            app: 'Bharat Design',
+            planId: plan.id,
+            customerName,
+            customerEmail,
+          },
+        }),
+      });
+
+      const subData: any = await subRes.json().catch(() => ({}));
+      if (!subRes.ok || !subData?.id) {
+        return {
+          status: subRes.status === 401 ? 401 : 400,
+          body: {
+            success: false,
+            code: 'RAZORPAY_SUBSCRIPTION_ERROR',
+            error:
+              subData?.error?.description ||
+              'Failed to create Razorpay subscription. Please verify your Razorpay keys and Plan ID.',
+          },
+        };
+      }
+
+      return {
+        status: 200,
+        body: {
+          success: true,
+          checkoutType: 'subscription',
+          subscriptionId: subData.id,
+          keyId,
+          amount: plan.amountPaise,
+          currency: 'INR',
+          plan,
+        },
+      };
+    }
+
+    // Standard Razorpay Orders API (works immediately with just Key ID + Key Secret)
+    const orderRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: authHeader,
+      },
+      body: JSON.stringify({
+        amount: plan.amountPaise,
+        currency: 'INR',
+        receipt: `bd_${plan.id}_${Date.now()}`,
+        notes: {
+          app: 'Bharat Design',
+          planId: plan.id,
+          durationDays: String(plan.durationDays),
+          customerName,
+          customerEmail,
+          customerPhone,
+        },
+      }),
+    });
+
+    const orderData: any = await orderRes.json().catch(() => ({}));
+    if (!orderRes.ok || !orderData?.id) {
+      return {
+        status: orderRes.status === 401 ? 401 : 400,
+        body: {
+          success: false,
+          code: orderRes.status === 401 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_ERROR',
+          error:
+            orderData?.error?.description ||
+            (orderRes.status === 401
+              ? 'Razorpay rejected the API Key ID or Secret (HTTP 401). Please double-check your keys.'
+              : 'Unable to initialize Razorpay order. Please try again.'),
+        },
+      };
+    }
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        checkoutType: 'order',
+        orderId: orderData.id,
+        keyId,
+        amount: orderData.amount || plan.amountPaise,
+        currency: orderData.currency || 'INR',
+        plan,
+      },
+    };
+  } catch (err: any) {
+    return {
+      status: 502,
+      body: {
+        success: false,
+        code: 'RAZORPAY_NETWORK_ERROR',
+        error: err?.message || 'Could not reach Razorpay servers. Please try again.',
+      },
+    };
+  }
+}
+
+export async function handleVerifyPayment(
+  rawBody: Record<string, unknown>,
+  env: RazorpayEnvConfig
+): Promise<HandlerResult> {
+  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
+  if (!keySecret) {
+    return {
+      status: 503,
+      body: {
+        success: false,
+        code: 'RAZORPAY_NOT_CONFIGURED',
+        error: 'Razorpay Key Secret is missing on the server.',
+      },
+    };
+  }
+
+  // Action 1: Validate an existing Pro entitlement token
+  if (rawBody.action === 'verify-token') {
+    const token = typeof rawBody.token === 'string' ? rawBody.token : '';
+    const verified = await verifyProToken(token, keySecret);
+    if (!verified) {
+      return {
+        status: 200,
+        body: {
+          success: true,
+          valid: false,
+          proStatus: { active: false },
+        },
+      };
+    }
+    return {
+      status: 200,
+      body: {
+        success: true,
+        valid: true,
+        proStatus: {
+          active: true,
+          ...verified,
+          token,
+        },
+      },
+    };
+  }
+
+  // Action 2: Verify Razorpay Checkout payment signature
+  const paymentId =
+    typeof rawBody.razorpay_payment_id === 'string' ? rawBody.razorpay_payment_id.trim() : '';
+  const orderId =
+    typeof rawBody.razorpay_order_id === 'string' ? rawBody.razorpay_order_id.trim() : '';
+  const subscriptionId =
+    typeof rawBody.razorpay_subscription_id === 'string'
+      ? rawBody.razorpay_subscription_id.trim()
+      : '';
+  const signature =
+    typeof rawBody.razorpay_signature === 'string' ? rawBody.razorpay_signature.trim() : '';
+
+  if (!paymentId || !signature || (!orderId && !subscriptionId)) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        code: 'MISSING_PAYMENT_FIELDS',
+        error: 'Missing Razorpay payment confirmation fields.',
+      },
+    };
+  }
+
+  const checkoutType: 'order' | 'subscription' = subscriptionId ? 'subscription' : 'order';
+  const referenceId = subscriptionId || orderId;
+  const message =
+    checkoutType === 'subscription' ? `${paymentId}|${subscriptionId}` : `${orderId}|${paymentId}`;
+
+  const expectedSignature = await hmacSha256Hex(keySecret, message);
+  if (!timingSafeEqual(expectedSignature, signature.toLowerCase())) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        code: 'PAYMENT_SIGNATURE_INVALID',
+        error: 'Payment signature verification failed. Please contact support if amount was debited.',
+      },
+    };
+  }
+
+  const planIdInput = typeof rawBody.planId === 'string' ? rawBody.planId : 'pro_monthly';
+  const plan = getPlanById(planIdInput) || SUBSCRIPTION_PLANS[0];
+
+  const issuedAt = Date.now();
+  const expiresAt = issuedAt + plan.durationDays * 24 * 60 * 60 * 1000;
+
+  const customerName =
+    typeof rawBody.customerName === 'string' ? rawBody.customerName.trim().slice(0, 80) : undefined;
+  const customerEmail =
+    typeof rawBody.customerEmail === 'string' ? rawBody.customerEmail.trim().slice(0, 120) : undefined;
+  const customerPhone =
+    typeof rawBody.customerPhone === 'string' ? rawBody.customerPhone.trim().slice(0, 20) : undefined;
+
+  const payload = {
+    planId: plan.id,
+    paymentId,
+    referenceId,
+    checkoutType,
+    customerName,
+    customerEmail,
+    customerPhone,
+    issuedAt,
+    expiresAt,
+  };
+
+  const token = await createProToken(payload, keySecret);
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      proStatus: {
+        active: true,
+        ...payload,
+        token,
+      },
+    },
+  };
+}

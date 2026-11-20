@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Bharat Design administrator registry",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Registered and email-verified Bharat Design user profile with salted PIN hash and moderation state",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address",
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether email ownership has been verified"
+        },
+        "pinHash": {
+          "type": "string",
+          "description": "SHA-256 salted hash of the user security PIN",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "pinSalt": {
+          "type": "string",
+          "description": "Per-user cryptographic salt for PIN verification",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Access control role"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "banned", "blocked", "kicked"],
+          "description": "Account moderation status controlled by admin"
+        },
+        "banReason": {
+          "type": "string",
+          "description": "Optional reason for ban, block, or kick",
+          "maxLength": 300
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro_monthly", "pro_yearly"],
+          "description": "Active subscription tier"
+        },
+        "planExpiresAt": {
+          "type": "number",
+          "description": "Epoch milliseconds when Pro access expires"
+        },
+        "activeSubId": {
+          "type": "string",
+          "description": "Active subscription document ID or empty string when free",
+          "maxLength": 128
+        },
+        "lastActivity": {
+          "type": "string",
+          "description": "Summary of recent site activity",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Registration timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last profile update timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "emailVerified",
+        "pinHash",
+        "pinSalt",
+        "role",
+        "status",
+        "banReason",
+        "plan",
+        "planExpiresAt",
+        "activeSubId",
+        "lastActivity",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Real-time record of a user subscription attempt or active paid membership",
+      "type": "object",
+      "properties": {
+        "subId": {
+          "type": "string",
+          "description": "Unique subscription record ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Subscriber verified email",
+          "maxLength": 150
+        },
+        "userName": {
+          "type": "string",
+          "description": "Subscriber display name",
+          "maxLength": 80
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["pro_monthly", "pro_yearly"],
+          "description": "Selected Pro plan ID"
+        },
+        "amountInr": {
+          "type": "number",
+          "description": "Plan price in INR"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["initiated", "active", "failed", "cancelled", "revoked"],
+          "description": "Current subscription lifecycle status"
+        },
+        "razorpayPaymentId": {
+          "type": "string",
+          "description": "Razorpay payment ID if completed",
+          "maxLength": 100
+        },
+        "razorpayOrderId": {
+          "type": "string",
+          "description": "Razorpay order or subscription reference ID",
+          "maxLength": 100
+        },
+        "expiresAt": {
+          "type": "number",
+          "description": "Subscription expiry timestamp in epoch ms"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Subscription initiation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": [
+        "subId",
+        "userId",
+        "userEmail",
+        "userName",
+        "planId",
+        "amountInr",
+        "status",
+        "razorpayPaymentId",
+        "razorpayOrderId",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Admin wallet ledger entry recording subscription revenue credits and admin payouts/adjustments",
+      "type": "object",
+      "properties": {
+        "txId": {
+          "type": "string",
+          "description": "Unique transaction ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "description": "Associated subscription ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Subscriber Firebase UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Subscriber email",
+          "maxLength": 150
+        },
+        "userName": {
+          "type": "string",
+          "description": "Subscriber name",
+          "maxLength": 80
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["pro_monthly", "pro_yearly", "wallet_adjustment"],
+          "description": "Plan or adjustment category"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["credit", "debit"],
+          "description": "Credit to admin wallet or admin withdrawal/refund debit"
+        },
+        "amountInr": {
+          "type": "number",
+          "description": "Transaction amount in INR"
+        },
+        "razorpayPaymentId": {
+          "type": "string",
+          "description": "Verified Razorpay payment reference",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["settled", "pending", "refunded"],
+          "description": "Settlement state"
+        },
+        "note": {
+          "type": "string",
+          "description": "Transaction note",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Ledger creation timestamp"
+        }
+      },
+      "required": [
+        "txId",
+        "subscriptionId",
+        "userId",
+        "userEmail",
+        "userName",
+        "planId",
+        "type",
+        "amountInr",
+        "razorpayPaymentId",
+        "status",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role documents"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profiles with PIN hash, moderation state, and plan"
+    },
+    "/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Live user subscription activity and payment records"
+    },
+    "/wallet_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Admin wallet ledger for subscription revenue"
+    }
+  }
+}

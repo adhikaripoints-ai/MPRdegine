@@ -1,0 +1,262 @@
+import React from 'react';
+
+export interface MotifDef {
+  key: string;
+  name: string;
+  nameBengali: string;
+  nameHindi: string;
+  category: 'festive' | 'business' | 'decorative' | 'contact';
+  viewBox: string;
+  render: (fill: string, stroke?: string, strokeWidth?: number) => React.ReactElement;
+}
+
+export const INDIC_MOTIFS: Record<string, MotifDef> = {
+  diya: {
+    key: 'diya',
+    name: 'Diya Lamp',
+    nameBengali: 'মাটির প্রদীপ',
+    nameHindi: 'मिट्टी का दीया',
+    category: 'festive',
+    viewBox: '0 0 100 100',
+    render: (fill, stroke = 'none', strokeWidth = 0) => (
+      <g fill={fill} stroke={stroke} strokeWidth={strokeWidth}>
+        {/* Flame */}
+        <path
+          d="M50 8 C48 18, 42 28, 42 36 C42 43, 46 47, 50 47 C54 47, 58 43, 58 36 C58 28, 52 18, 50 8 Z"
+          fill="#F59E0B"
+        />
+        <path
+          d="M50 18 C49 24, 45 30, 45 36 C45 40, 47 43, 50 43 C53 43, 55 40, 55 36 C55 30, 51 24, 50 18 Z"
+          fill="#FEF08A"
+        />
+        {/* Clay base */}
+        <path
+          d="M20 46 C24 46, 32 48, 50 48 C68 48, 76 46, 80 46 C86 46, 90 52, 85 64 C77 82, 65 92, 50 92 C35 92, 23 82, 15 64 C10 52, 14 46, 20 46 Z"
+        />
+        <ellipse cx="50" cy="92" rx="22" ry="4" fill="#78350F" opacity="0.6" />
+      </g>
+    ),
+  },
+
+  lotus: {
+    key: 'lotus',
+    name: 'Sacred Lotus',
+    nameBengali: 'পদ্মফুল',
+    nameHindi: 'कमल का फूल',
+    category: 'festive',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g fill={fill}>
+        {/* Central petal */}
+        <path d="M50 12 C44 28, 40 45, 50 78 C60 45, 56 28, 50 12 Z" opacity="0.95" />
+        {/* Left inner petal */}
+        <path d="M50 78 C35 60, 24 42, 34 26 C42 36, 45 54, 50 78 Z" opacity="0.85" />
+        {/* Right inner petal */}
+        <path d="M50 78 C65 60, 76 42, 66 26 C58 36, 55 54, 50 78 Z" opacity="0.85" />
+        {/* Left outer petal */}
+        <path d="M50 78 C25 72, 10 55, 18 40 C30 52, 38 66, 50 78 Z" opacity="0.75" />
+        {/* Right outer petal */}
+        <path d="M50 78 C75 72, 90 55, 82 40 C70 52, 62 66, 50 78 Z" opacity="0.75" />
+        {/* Base calyx */}
+        <path d="M30 80 C40 88, 60 88, 70 80 C60 84, 40 84, 30 80 Z" fill="#15803D" />
+      </g>
+    ),
+  },
+
+  kalash: {
+    key: 'kalash',
+    name: 'Mangal Kalash',
+    nameBengali: 'মঙ্গল ঘট',
+    nameHindi: 'मंगल कलश',
+    category: 'festive',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g fill={fill}>
+        {/* Coconut & Mango leaves */}
+        <circle cx="50" cy="32" r="14" fill="#92400E" />
+        <path d="M36 34 C28 22, 18 20, 20 36 C25 38, 32 38, 36 34 Z" fill="#15803D" />
+        <path d="M64 34 C72 22, 82 20, 80 36 C75 38, 68 38, 64 34 Z" fill="#15803D" />
+        <path d="M50 20 C46 10, 50 6, 50 6 C50 6, 54 10, 50 20 Z" fill="#16A34A" />
+        {/* Pot neck */}
+        <path d="M35 42 L65 42 L68 48 L32 48 Z" />
+        {/* Pot belly */}
+        <path d="M32 48 C20 54, 18 72, 28 84 C34 90, 66 90, 72 84 C82 72, 80 54, 68 48 Z" />
+        {/* Base */}
+        <rect x="36" y="88" width="28" height="6" rx="2" opacity="0.8" />
+        {/* Swastika / Auspicious dot in center */}
+        <circle cx="50" cy="68" r="4" fill="#FEF08A" />
+      </g>
+    ),
+  },
+
+  mandala: {
+    key: 'mandala',
+    name: 'Alpona Circle',
+    nameBengali: 'আলপনা নকশা',
+    nameHindi: 'रंगोली मंडल',
+    category: 'decorative',
+    viewBox: '0 0 100 100',
+    render: (fill, stroke = 'currentColor') => (
+      <g fill="none" stroke={stroke || fill} strokeWidth="2">
+        <circle cx="50" cy="50" r="45" strokeDasharray="3 3" />
+        <circle cx="50" cy="50" r="38" />
+        <circle cx="50" cy="50" r="28" />
+        <circle cx="50" cy="50" r="14" fill={fill} fillOpacity="0.15" />
+        <circle cx="50" cy="50" r="6" fill={fill} />
+        {/* Petal radial loop */}
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+          <g key={angle} transform={`rotate(${angle} 50 50)`}>
+            <path d="M50 12 C46 22, 46 28, 50 36 C54 28, 54 22, 50 12 Z" fill={fill} fillOpacity="0.4" />
+            <circle cx="50" cy="8" r="2" fill={fill} />
+          </g>
+        ))}
+      </g>
+    ),
+  },
+
+  sale_starburst: {
+    key: 'sale_starburst',
+    name: 'Sale Starburst',
+    nameBengali: 'মেগা সেল স্টার',
+    nameHindi: 'महा सेल स्टार',
+    category: 'business',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g fill={fill}>
+        <path d="M50 2 L56 22 L76 12 L70 32 L91 32 L78 48 L97 60 L78 68 L86 88 L67 82 L62 100 L50 86 L38 100 L33 82 L14 88 L22 68 L3 60 L22 48 L9 32 L30 32 L24 12 L44 22 Z" />
+      </g>
+    ),
+  },
+
+  verified_seal: {
+    key: 'verified_seal',
+    name: '100% Pure Seal',
+    nameBengali: '১০০% খাঁটি সিল',
+    nameHindi: '१००% शुद्ध मुहर',
+    category: 'business',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <path
+          d="M50 4 L57 14 L69 11 L73 23 L85 24 L86 36 L97 41 L94 53 L100 62 L93 71 L95 83 L83 87 L80 99 L68 98 L61 108 L50 102 L39 108 L32 98 L20 99 L17 87 L5 83 L7 71 L0 62 L6 53 L3 41 L14 36 L15 24 L27 23 L31 11 L43 14 Z"
+          fill={fill}
+          transform="scale(0.9) translate(5, 5)"
+        />
+        <circle cx="50" cy="50" r="32" fill="#FFFFFF" fillOpacity="0.95" />
+        <path
+          d="M40 50 L47 57 L62 42"
+          fill="none"
+          stroke={fill}
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    ),
+  },
+
+  rupee_badge: {
+    key: 'rupee_badge',
+    name: 'Rupee Currency Badge',
+    nameBengali: 'টাকা / রুপি ব্যাজ',
+    nameHindi: 'रुपया बैज (₹)',
+    category: 'business',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <circle cx="50" cy="50" r="46" fill={fill} />
+        <circle cx="50" cy="50" r="42" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeDasharray="4 2" />
+        {/* Rupee Symbol ₹ */}
+        <path
+          d="M36 28 H64 M36 38 H64 M36 28 V46 C44 46, 56 46, 56 38 C56 30, 46 28, 36 28 M36 48 L62 76"
+          stroke="#FFFFFF"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </g>
+    ),
+  },
+
+  phone_badge: {
+    key: 'phone_badge',
+    name: 'Call Contact Badge',
+    nameBengali: 'ফোন নম্বর আইকন',
+    nameHindi: 'फ़ोन आइकन',
+    category: 'contact',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <circle cx="50" cy="50" r="45" fill={fill} />
+        <path
+          d="M66 61 C61 61, 57 58, 55 56 L47 48 C45 46, 42 42, 42 37 C42 34, 45 32, 47 30 L49 28 C51 26, 51 23, 49 21 L43 15 C41 13, 38 13, 36 15 L32 19 C28 23, 27 30, 31 38 C37 50, 47 60, 59 66 C67 70, 74 69, 78 65 L82 61 C84 59, 84 56, 82 54 L76 48 C74 46, 71 46, 69 48 L67 50 C65 52, 63 55, 60 55"
+          fill="#FFFFFF"
+          transform="scale(0.8) translate(10, 10)"
+        />
+      </g>
+    ),
+  },
+
+  whatsapp_badge: {
+    key: 'whatsapp_badge',
+    name: 'WhatsApp Badge',
+    nameBengali: 'হোয়াটসঅ্যাপ আইকন',
+    nameHindi: 'व्हाट्सएप आइकन',
+    category: 'contact',
+    viewBox: '0 0 100 100',
+    render: () => (
+      <g>
+        <circle cx="50" cy="50" r="46" fill="#25D366" />
+        <path
+          d="M50 20 C33.4 20, 20 33.4, 20 50 C20 55.7, 21.6 61, 24.4 65.6 L21 78 L34 74.6 C38.6 77.2, 44.1 78.8, 50 78.8 C66.6 78.8, 80 65.4, 80 48.8 C80 32.2, 66.6 20, 50 20 Z"
+          fill="#FFFFFF"
+        />
+        <path
+          d="M62 56 C61.5 57.5, 59 59, 57.5 59.2 C56 59.4, 54.2 59.4, 51.5 58.2 C45.5 55.5, 41.5 49.5, 41.2 49 C41 48.7, 38.8 45.8, 38.8 42.8 C38.8 39.8, 40.3 38.3, 41 37.6 C41.5 37.1, 42.2 37, 42.8 37 C43.2 37, 43.6 37, 43.9 37.1 C44.5 37.1, 45 37.3, 45.3 38 C45.8 39.2, 47 42.2, 47.1 42.5 C47.3 42.8, 47.3 43.2, 47.1 43.6 C47 43.8, 46.8 44.1, 46.5 44.4 C46.2 44.8, 45.9 45, 45.6 45.4 C45.3 45.7, 45 46.1, 45.3 46.7 C45.7 47.4, 47.1 49.6, 49.2 51.5 C51.9 53.9, 54.1 54.6, 54.8 54.9 C55.4 55.2, 55.8 55.1, 56.2 54.7 C56.7 54.1, 57.8 52.8, 58.5 51.8 C59 51, 59.6 51.1, 60.2 51.4 C60.9 51.6, 64.4 53.4, 64.9 53.7 C65.4 54, 65.8 54.2, 66 54.5 C66.1 55.1, 62.5 60.5, 62 56 Z"
+          fill="#25D366"
+        />
+      </g>
+    ),
+  },
+
+  location_badge: {
+    key: 'location_badge',
+    name: 'Address Pin',
+    nameBengali: 'ঠিকানা পিন',
+    nameHindi: 'पता पिन (लोकेशन)',
+    category: 'contact',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <circle cx="50" cy="50" r="45" fill={fill} />
+        <path
+          d="M50 22 C40 22, 32 30, 32 40 C32 54, 50 78, 50 78 C50 78, 68 54, 68 40 C68 30, 60 22, 50 22 Z"
+          fill="#FFFFFF"
+        />
+        <circle cx="50" cy="40" r="7" fill={fill} />
+      </g>
+    ),
+  },
+
+  ornamental_divider: {
+    key: 'ornamental_divider',
+    name: 'Royal Ornamental Divider',
+    nameBengali: 'আলপনা বর্ডার লাইন',
+    nameHindi: 'शाही अलंकरण रेखा',
+    category: 'decorative',
+    viewBox: '0 0 200 40',
+    render: (fill) => (
+      <g fill={fill}>
+        <line x1="10" y1="20" x2="80" y2="20" stroke={fill} strokeWidth="2" />
+        <line x1="120" y1="20" x2="190" y2="20" stroke={fill} strokeWidth="2" />
+        {/* Center floral flourish */}
+        <circle cx="100" cy="20" r="6" />
+        <circle cx="90" cy="20" r="3" />
+        <circle cx="110" cy="20" r="3" />
+        <path d="M100 8 C96 14, 96 16, 100 20 C104 16, 104 14, 100 8 Z" />
+        <path d="M100 32 C96 26, 96 24, 100 20 C104 24, 104 26, 100 32 Z" />
+      </g>
+    ),
+  },
+};

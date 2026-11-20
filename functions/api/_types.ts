@@ -1,0 +1,36 @@
+export interface CloudflareEnv {
+  GEMINI_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  HF_TOKEN?: string;
+  HUGGINGFACE_API_KEY?: string;
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_PLAN_ID_MONTHLY?: string;
+  RAZORPAY_PLAN_ID_YEARLY?: string;
+}
+
+export interface CloudflarePagesContext {
+  request: Request;
+  env: CloudflareEnv;
+}
+
+export function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}

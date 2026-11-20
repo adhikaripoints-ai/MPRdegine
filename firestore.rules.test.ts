@@ -1,0 +1,97 @@
+/**
+ * Security Rule Verification Payloads ("Dirty Dozen") for Bharat Design Firestore Rules.
+ * Documents expected PERMISSION_DENIED cases verified against firestore.rules.
+ */
+export const DIRTY_DOZEN_CASES = [
+  {
+    name: '1. Unauthenticated access to /users/u1',
+    path: '/users/u1',
+    operation: 'get',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Unverified email trying to register /users/u1',
+    path: '/users/u1',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'user@example.com', email_verified: false } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Spoofed admin email with email_verified=false listing /users',
+    path: '/users',
+    operation: 'list',
+    auth: { uid: 'attacker', token: { email: 'prodyutadhikari99@gmail.com', email_verified: false } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Self-assigned admin role on registration',
+    path: '/users/u1',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { role: 'admin', status: 'active', plan: 'free' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Self-assigned Pro plan without verified payment subscription batch',
+    path: '/users/u1',
+    operation: 'update',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { plan: 'pro_yearly', planExpiresAt: 9999999999999, activeSubId: 'fake_sub' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Shadow ghost field injection on user creation',
+    path: '/users/u1',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { isSuperUser: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Cross-user PII read attempt',
+    path: '/users/u2',
+    operation: 'get',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Banned user attempting self-unban',
+    path: '/users/u1',
+    operation: 'update',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { status: 'active' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Client-spoofed timestamp instead of request.time',
+    path: '/users/u1',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Orphaned wallet credit without matching subscription in batch',
+    path: '/wallet_transactions/tx_fake',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { subscriptionId: 'non_existent', type: 'credit', amountInr: 799 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Regular user trying to delete/edit wallet ledger',
+    path: '/wallet_transactions/tx1',
+    operation: 'delete',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Regular user reverting a revoked subscription back to active',
+    path: '/subscriptions/sub1',
+    operation: 'update',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { status: 'active' },
+    expected: 'PERMISSION_DENIED',
+  },
+];

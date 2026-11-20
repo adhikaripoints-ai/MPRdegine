@@ -1,0 +1,297 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Read-only startup connection check path
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() &&
+        request.auth.token.email == 'prodyutadhikari99@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Helpers (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'emailVerified', 'pinHash', 'pinSalt',
+          'role', 'status', 'banReason', 'plan', 'planExpiresAt', 'activeSubId',
+          'lastActivity', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'emailVerified', 'pinHash', 'pinSalt',
+          'role', 'status', 'banReason', 'plan', 'planExpiresAt', 'activeSubId',
+          'lastActivity', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) && data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.emailVerified is bool &&
+        data.pinHash is string && data.pinHash.size() == 64 &&
+        data.pinSalt is string && data.pinSalt.size() >= 8 && data.pinSalt.size() <= 64 &&
+        data.role in ['user', 'admin'] &&
+        data.status in ['active', 'banned', 'blocked', 'kicked'] &&
+        data.banReason is string && data.banReason.size() <= 300 &&
+        data.plan in ['free', 'pro_monthly', 'pro_yearly'] &&
+        data.planExpiresAt is number && data.planExpiresAt >= 0 &&
+        data.activeSubId is string && data.activeSubId.size() <= 128 &&
+        data.lastActivity is string && data.lastActivity.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data, subId) {
+      return data.keys().hasAll([
+          'subId', 'userId', 'userEmail', 'userName', 'planId',
+          'amountInr', 'status', 'razorpayPaymentId', 'razorpayOrderId',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'subId', 'userId', 'userEmail', 'userName', 'planId',
+          'amountInr', 'status', 'razorpayPaymentId', 'razorpayOrderId',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.subId) && data.subId == subId &&
+        isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 150 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.planId in ['pro_monthly', 'pro_yearly'] &&
+        data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 100000 &&
+        data.status in ['initiated', 'active', 'failed', 'cancelled', 'revoked'] &&
+        data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 100 &&
+        data.razorpayOrderId is string && data.razorpayOrderId.size() <= 100 &&
+        data.expiresAt is number && data.expiresAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWalletTransaction(data, txId) {
+      return data.keys().hasAll([
+          'txId', 'subscriptionId', 'userId', 'userEmail', 'userName',
+          'planId', 'type', 'amountInr', 'razorpayPaymentId',
+          'status', 'note', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'txId', 'subscriptionId', 'userId', 'userEmail', 'userName',
+          'planId', 'type', 'amountInr', 'razorpayPaymentId',
+          'status', 'note', 'createdAt'
+        ]) &&
+        isValidId(data.txId) && data.txId == txId &&
+        isValidId(data.subscriptionId) &&
+        isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 150 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.planId in ['pro_monthly', 'pro_yearly', 'wallet_adjustment'] &&
+        data.type in ['credit', 'debit'] &&
+        data.amountInr is number && data.amountInr > 0 && data.amountInr <= 100000 &&
+        data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 100 &&
+        data.status in ['settled', 'pending', 'refunded'] &&
+        data.note is string && data.note.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(adminUid) &&
+        isBootstrappedAdmin() &&
+        isValidAdmin(incoming()) &&
+        incoming().uid == adminUid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isBootstrappedAdmin();
+    }
+
+    match /users/{userId} {
+      // Strictly isolate user PII to the owner or verified admin
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      // Allow list strictly for bootstrapped admin (zero DB lookups in list)
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isValidId(userId) &&
+        isEmailVerified() &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().emailVerified == true &&
+        incoming().role == 'user' &&
+        incoming().status == 'active' &&
+        incoming().banReason == '' &&
+        incoming().plan == 'free' &&
+        incoming().planExpiresAt == 0 &&
+        incoming().activeSubId == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isEmailVerified() &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            existing().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().banReason == existing().banReason &&
+            (
+              // Action 1: Update displayName, PIN, or activity
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'pinHash', 'pinSalt', 'lastActivity', 'updatedAt'
+              ]) ||
+              // Action 2: Upgrade plan synchronously with an active verified subscription record
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'plan', 'planExpiresAt', 'activeSubId', 'lastActivity', 'updatedAt'
+                ]) &&
+                incoming().plan in ['pro_monthly', 'pro_yearly'] &&
+                incoming().planExpiresAt > 0 &&
+                isValidId(incoming().activeSubId) &&
+                existsAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)) &&
+                getAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)).data.status == 'active' &&
+                getAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)).data.razorpayPaymentId.size() >= 5
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /subscriptions/{subId} {
+      allow get: if isValidId(subId) && (
+        isAdmin() || (isEmailVerified() && existing().userId == request.auth.uid)
+      );
+      allow list: if isBootstrappedAdmin() || (
+        isEmailVerified() && resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isValidId(subId) &&
+        isEmailVerified() &&
+        isValidSubscription(incoming(), subId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().status in ['initiated', 'active'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active' &&
+        (
+          incoming().status == 'initiated' ||
+          (incoming().razorpayPaymentId.size() >= 5 && incoming().razorpayOrderId.size() >= 5)
+        );
+
+      allow update: if isValidId(subId) &&
+        isEmailVerified() &&
+        isValidSubscription(incoming(), subId) &&
+        incoming().subId == existing().subId &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            existing().status == 'initiated' &&
+            incoming().status in ['active', 'failed', 'cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'razorpayPaymentId', 'razorpayOrderId', 'expiresAt', 'updatedAt'
+            ]) &&
+            (
+              incoming().status != 'active' ||
+              (incoming().razorpayPaymentId.size() >= 5 && incoming().razorpayOrderId.size() >= 5)
+            )
+          )
+        );
+
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    match /wallet_transactions/{txId} {
+      allow get: if isValidId(txId) && (
+        isAdmin() || (isEmailVerified() && existing().userId == request.auth.uid)
+      );
+      allow list: if isBootstrappedAdmin() || (
+        isEmailVerified() && resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isValidId(txId) &&
+        isEmailVerified() &&
+        isValidWalletTransaction(incoming(), txId) &&
+        incoming().createdAt == request.time && (
+          isAdmin() || (
+            incoming().userId == request.auth.uid &&
+            incoming().userEmail == request.auth.token.email &&
+            incoming().type == 'credit' &&
+            incoming().status == 'settled' &&
+            incoming().razorpayPaymentId.size() >= 5 &&
+            existsAfter(/databases/$(database)/documents/subscriptions/$(incoming().subscriptionId))
+          )
+        );
+
+      allow update: if isValidId(txId) &&
+        isAdmin() &&
+        isValidWalletTransaction(incoming(), txId) &&
+        incoming().txId == existing().txId &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+  }
+}

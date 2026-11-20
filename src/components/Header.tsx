@@ -1,0 +1,240 @@
+import React from 'react';
+import {
+  Download,
+  Sparkles,
+  Wand2,
+  LayoutTemplate,
+  Home,
+  Building2,
+  Shield,
+  Megaphone,
+  QrCode,
+  Crown,
+  UserCheck,
+  ShieldAlert,
+} from 'lucide-react';
+import { DesignMode, AppLanguage } from '../types/design';
+import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import { useAuth } from '../contexts/AuthContext';
+
+interface HeaderProps {
+  currentMode: DesignMode;
+  onOpenDashboard: () => void;
+  onOpenPhotoGen: () => void;
+  onOpenBannerWizard: () => void;
+  onOpenLogoWizard: () => void;
+  onOpenAdWizard: () => void;
+  onOpenTemplates: () => void;
+  onOpenAiCopy: () => void;
+  onOpenQrGenerator?: () => void;
+  onOpenExport: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  currentMode,
+  onOpenDashboard,
+  onOpenPhotoGen,
+  onOpenBannerWizard,
+  onOpenLogoWizard,
+  onOpenAdWizard,
+  onOpenTemplates,
+  onOpenAiCopy,
+  onOpenQrGenerator,
+  onOpenExport,
+}) => {
+  const { lang, setLang, t } = useLanguage();
+  const { isPro, openPricing } = useSubscription();
+  const {
+    firebaseUser,
+    userProfile,
+    isAdmin,
+    needsEmailVerification,
+    needsPinRegistration,
+    openUserPanel,
+    openAdminPanel,
+  } = useAuth();
+
+  const needsAction = needsEmailVerification || needsPinRegistration;
+  const userShortLabel = userProfile?.displayName
+    ? userProfile.displayName.split(' ')[0].slice(0, 10)
+    : needsAction
+    ? pickText(lang, { en: 'Verify', hi: 'वेरिफ़ाई', bn: 'ভেরিফাই' })
+    : pickText(lang, { en: 'Account', hi: 'खाता', bn: 'অ্যাকাউন্ট' });
+
+  return (
+    <header className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-2.5 sm:py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md sticky top-0 z-40">
+      {/* Zone 1: Wordmark + Home button */}
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={onOpenDashboard}
+          className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-white transition-colors"
+          title={t(UI_TRANSLATIONS.header.openDashboard)}
+        >
+          <Home className="w-4 h-4 text-amber-400" />
+        </button>
+        <a
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            onOpenDashboard();
+          }}
+          className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 flex items-center gap-2 hover:opacity-90 transition-opacity"
+        >
+          <span className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-xs font-black text-slate-950 shadow-md shadow-amber-500/20">
+            {lang === 'hi' ? 'भा' : lang === 'bn' ? 'ভা' : 'BD'}
+          </span>
+          <span className="hidden sm:inline">Bharat Design</span>
+        </a>
+      </div>
+
+      {/* Zone 2: Navigation Links for Desktop */}
+      <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs font-medium text-slate-400">
+        <button
+          onClick={onOpenPhotoGen}
+          className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <span>{t(UI_TRANSLATIONS.header.aiPhotoGen)}</span>
+        </button>
+
+        <button
+          onClick={onOpenBannerWizard}
+          className={`hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            currentMode === 'banner' ? 'text-amber-400 font-semibold' : ''
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5 text-rose-400" />
+          <span>{t(UI_TRANSLATIONS.header.bannerMaker)}</span>
+        </button>
+
+        <button
+          onClick={onOpenLogoWizard}
+          className={`hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            currentMode === 'logo' ? 'text-amber-400 font-semibold' : ''
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5 text-yellow-400" />
+          <span>{t(UI_TRANSLATIONS.header.logoMaker)}</span>
+        </button>
+
+        <button
+          onClick={onOpenAdWizard}
+          className={`hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            currentMode === 'advertisement' ? 'text-amber-400 font-semibold' : ''
+          }`}
+        >
+          <Megaphone className="w-3.5 h-3.5 text-emerald-400" />
+          <span>{t(UI_TRANSLATIONS.header.adMaker)}</span>
+        </button>
+
+        <button
+          onClick={onOpenTemplates}
+          className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
+        >
+          <LayoutTemplate className="w-3.5 h-3.5 text-slate-400" />
+          <span>{t(UI_TRANSLATIONS.header.templates)}</span>
+        </button>
+
+        <button
+          onClick={onOpenAiCopy}
+          className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-slate-300"
+        >
+          <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+          <span>{t(UI_TRANSLATIONS.header.copyAssistant)}</span>
+        </button>
+
+        {onOpenQrGenerator && (
+          <button
+            onClick={onOpenQrGenerator}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-amber-300 font-semibold"
+          >
+            <QrCode className="w-3.5 h-3.5 text-amber-400" />
+            <span>{t(UI_TRANSLATIONS.header.qrCode)}</span>
+          </button>
+        )}
+      </nav>
+
+      {/* Zone 3: Trilingual Language Switcher + Primary Export Action */}
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Global Language Switcher: English / Hindi / Bengali */}
+        <div
+          className="flex items-center gap-0.5 p-0.5 bg-slate-900 border border-slate-800 rounded-xl"
+          role="group"
+          aria-label="Language Selector"
+        >
+          {(['en', 'hi', 'bn'] as AppLanguage[]).map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setLang(code)}
+              title={LANGUAGE_LABELS[code].native}
+              className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                lang === code
+                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {LANGUAGE_LABELS[code].short}
+            </button>
+          ))}
+        </div>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={openAdminPanel}
+            className="px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-rose-500/25"
+            title="Admin Control Panel & Wallet"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+            <span className="hidden sm:inline">Admin</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={openUserPanel}
+          className={`relative px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer border ${
+            firebaseUser && userProfile
+              ? 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:bg-slate-800'
+              : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-500/50'
+          }`}
+          title="User Panel (Verified Email + PIN)"
+        >
+          <UserCheck className="w-3.5 h-3.5 text-amber-400" />
+          <span className="hidden sm:inline">{userShortLabel}</span>
+          {needsAction && (
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openPricing()}
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer border ${
+            isPro
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+              : 'bg-slate-900 border-amber-500/40 text-amber-300 hover:bg-amber-500/15'
+          }`}
+          title="Bharat Design Pro"
+        >
+          <Crown className="w-3.5 h-3.5 text-amber-400" />
+          <span className="hidden xs:inline sm:inline">
+            {isPro
+              ? 'PRO'
+              : pickText(lang, { en: 'Go Pro', hi: 'प्रो बनें', bn: 'Pro' })}
+          </span>
+        </button>
+
+        <button
+          onClick={onOpenExport}
+          className="px-3 sm:px-4 py-1.5 text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 rounded-xl transition-all shadow-md shadow-amber-500/20 whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5 text-slate-950" />
+          <span>{t(UI_TRANSLATIONS.header.exportBtn)}</span>
+        </button>
+      </div>
+    </header>
+  );
+};

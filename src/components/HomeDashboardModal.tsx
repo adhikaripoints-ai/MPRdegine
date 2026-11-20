@@ -1,0 +1,351 @@
+import React from 'react';
+import {
+  X,
+  Sparkles,
+  Building2,
+  Shield,
+  Megaphone,
+  LayoutTemplate,
+  ArrowRight,
+  CheckCircle2,
+  QrCode,
+  Crown,
+} from 'lucide-react';
+import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
+
+interface HomeDashboardModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenPhotoGen: () => void;
+  onOpenBannerWizard: () => void;
+  onOpenLogoWizard: () => void;
+  onOpenAdWizard: () => void;
+  onOpenTemplates: () => void;
+  onOpenQrCode?: () => void;
+}
+
+export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
+  isOpen,
+  onClose,
+  onOpenPhotoGen,
+  onOpenBannerWizard,
+  onOpenLogoWizard,
+  onOpenAdWizard,
+  onOpenTemplates,
+  onOpenQrCode,
+}) => {
+  const { lang, setLang, t } = useLanguage();
+  const { isPro, openPricing } = useSubscription();
+
+  if (!isOpen) return null;
+
+  const badgeChar = lang === 'hi' ? 'भा' : lang === 'bn' ? 'ভা' : 'BD';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-sm font-black text-slate-950 shadow-md shadow-amber-500/20 shrink-0">
+              {badgeChar}
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-white flex items-center gap-2 flex-wrap">
+                <span>Bharat Design Studio</span>
+                <span className="text-[10px] font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-full">
+                  EN • हिन्दी • বাংলা
+                </span>
+              </h1>
+              <p className="text-xs text-slate-400">
+                {t(UI_TRANSLATIONS.dashboard.subtitle)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5">
+              {(['en', 'hi', 'bn'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLang(code)}
+                  className={`px-2 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${
+                    lang === code
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {code === 'en' ? 'EN' : code === 'hi' ? 'हिन्दी' : 'বাংলা'}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Dashboard Content */}
+        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+          {/* Welcome Banner */}
+          <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-transparent border border-amber-500/30 rounded-2xl relative overflow-hidden">
+            <div className="max-w-xl space-y-1.5 z-10 relative">
+              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                {pickText(lang, {
+                  en: 'Welcome to Bharat Design · नमस्ते · স্বাগতম',
+                  hi: 'भारत डिज़ाइन में आपका स्वागत है · Welcome · স্বাগতম',
+                  bn: 'ভারত ডিজাইনে স্বাগতম · नमस्ते · Welcome',
+                })}
+              </span>
+              <h2 className="text-lg sm:text-xl font-extrabold text-white">
+                {pickText(lang, {
+                  en: 'Create Business Banners, Logos & Ads in Seconds',
+                  hi: 'अपने व्यापार के बैनर, लोगो और विज्ञापन मिनटों में बनाएँ',
+                  bn: 'আপনার ব্যবসার ব্যানার, লোগো ও বিজ্ঞাপন তৈরি করুন নিমিষেই',
+                })}
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {pickText(lang, {
+                  en: 'Generate real AI backdrops with open-source FLUX.1 models. Keep business names, prices, and Hindi/Bengali/English text in 100% editable vector layers.',
+                  hi: 'ओपन-सोर्स FLUX.1 से असली AI बैकग्राउंड बनाएँ। व्यापार का नाम, कीमत, और हिन्दी/বাংলা/English टेक्स्ट 100% एडिटेबल लेयर्स में सुरक्षित रखें।',
+                  bn: 'ওপেন-সোর্স FLUX.1 দিয়ে আসল AI ছবি তৈরি করুন। ব্যবসার নাম, দাম এবং বাংলা/हिन्दी/English লেখা ১০০% এডিটেবল ভেক্টর লেয়ারে রাখুন।',
+                })}
+              </p>
+            </div>
+          </div>
+
+          {/* 4 Core Creator Cards */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              {t(UI_TRANSLATIONS.dashboard.sectionTitle)}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Card 1: Photo Generator */}
+              <div
+                onClick={() => {
+                  onClose();
+                  onOpenPhotoGen();
+                }}
+                className="group p-4 bg-slate-950 border border-slate-800 hover:border-amber-500/60 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-amber-500/5 flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <Sparkles className="w-5 h-5 text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white group-hover:text-amber-400 transition-colors flex items-center justify-between">
+                      <span>{t(UI_TRANSLATIONS.dashboard.photoTitle)}</span>
+                      <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors" />
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                      {t(UI_TRANSLATIONS.dashboard.photoDesc)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="text-emerald-400 font-medium">Free Open-Source</span>
+                  <span>1:1, 16:9, 9:16</span>
+                </div>
+              </div>
+
+              {/* Card 2: Banner Maker */}
+              <div
+                onClick={() => {
+                  onClose();
+                  onOpenBannerWizard();
+                }}
+                className="group p-4 bg-slate-950 border border-slate-800 hover:border-amber-500/60 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-amber-500/5 flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <Building2 className="w-5 h-5 text-rose-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white group-hover:text-rose-400 transition-colors flex items-center justify-between">
+                      <span>{t(UI_TRANSLATIONS.dashboard.bannerTitle)}</span>
+                      <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 transition-colors" />
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                      {t(UI_TRANSLATIONS.dashboard.bannerDesc)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="text-amber-300 font-medium">Shop Flex · FB Cover</span>
+                  <span>EN • हिन्दी • বাংলা</span>
+                </div>
+              </div>
+
+              {/* Card 3: Logo Maker */}
+              <div
+                onClick={() => {
+                  onClose();
+                  onOpenLogoWizard();
+                }}
+                className="group p-4 bg-slate-950 border border-slate-800 hover:border-amber-500/60 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-amber-500/5 flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="w-10 h-10 rounded-xl bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <Shield className="w-5 h-5 text-yellow-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white group-hover:text-yellow-400 transition-colors flex items-center justify-between">
+                      <span>{t(UI_TRANSLATIONS.dashboard.logoTitle)}</span>
+                      <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-yellow-400 transition-colors" />
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                      {t(UI_TRANSLATIONS.dashboard.logoDesc)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="text-yellow-300 font-medium">Pure Vector SVG</span>
+                  <span>PNG & SVG Export</span>
+                </div>
+              </div>
+
+              {/* Card 4: Advertisement Maker */}
+              <div
+                onClick={() => {
+                  onClose();
+                  onOpenAdWizard();
+                }}
+                className="group p-4 bg-slate-950 border border-slate-800 hover:border-amber-500/60 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-amber-500/5 flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <Megaphone className="w-5 h-5 text-emerald-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white group-hover:text-emerald-400 transition-colors flex items-center justify-between">
+                      <span>{t(UI_TRANSLATIONS.dashboard.adTitle)}</span>
+                      <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 transition-colors" />
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                      {t(UI_TRANSLATIONS.dashboard.adDesc)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="text-emerald-400 font-medium">Instagram & WhatsApp</span>
+                  <span>Flyers & Pamphlets</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Feature: UPI & WhatsApp QR Code Creator */}
+          {onOpenQrCode && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenQrCode();
+              }}
+              className="p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-emerald-500/10 border border-amber-500/30 hover:border-amber-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors flex items-center gap-2 flex-wrap">
+                    <span>{t(UI_TRANSLATIONS.dashboard.qrTitle)}</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      100% Free & Vector
+                    </span>
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {t(UI_TRANSLATIONS.dashboard.qrDesc)}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
+          {/* Bharat Design Pro Subscription Card */}
+          <div
+            onClick={() => {
+              onClose();
+              openPricing();
+            }}
+            className="p-4 bg-gradient-to-r from-amber-500/15 via-slate-950 to-rose-500/10 border border-amber-500/40 hover:border-amber-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-rose-500 flex items-center justify-center text-slate-950 shrink-0 shadow-md shadow-amber-500/20">
+                <Crown className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors flex items-center gap-2 flex-wrap">
+                  <span>
+                    {isPro
+                      ? pickText(lang, {
+                          en: 'Bharat Design Pro Active',
+                          hi: 'भारत डिज़ाइन प्रो सक्रिय',
+                          bn: 'Bharat Design Pro চালু আছে',
+                        })
+                      : pickText(lang, {
+                          en: 'Upgrade to Bharat Design Pro',
+                          hi: 'भारत डिज़ाइन प्रो में अपग्रेड करें',
+                          bn: 'Bharat Design Pro-তে আপগ্রেড করুন',
+                        })}
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    {isPro ? 'PRO' : '₹99/mo · Razorpay'}
+                  </span>
+                </h4>
+                <p className="text-xs text-slate-400">
+                  {pickText(lang, {
+                    en: 'Unlock 2x HD & 3x Ultra-HD flex print exports via UPI, Cards & NetBanking',
+                    hi: 'UPI, कार्ड और नेटबैंकिंग से 2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट पाएं',
+                    bn: 'UPI, কার্ড ও নেটব্যাংকিং-এর মাধ্যমে 2x HD ও 3x Ultra-HD প্রিন্ট আনলক করুন',
+                  })}
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0 ml-2" />
+          </div>
+
+          {/* Offline & Free Guarantee Notice */}
+          <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5 text-xs">
+              <span className="font-bold text-slate-200 block">
+                {t(UI_TRANSLATIONS.dashboard.freeTitle)}
+              </span>
+              <p className="text-slate-400 leading-relaxed text-[11px]">
+                {t(UI_TRANSLATIONS.dashboard.freeDesc)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950/70 gap-3">
+          <button
+            onClick={() => {
+              onClose();
+              onOpenTemplates();
+            }}
+            className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1.5"
+          >
+            <LayoutTemplate className="w-4 h-4" />
+            <span>{t(UI_TRANSLATIONS.dashboard.viewTemplates)}</span>
+          </button>
+          <button
+            onClick={onClose}
+            className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md shadow-amber-500/20"
+          >
+            {t(UI_TRANSLATIONS.dashboard.openWorkspace)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

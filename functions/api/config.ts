@@ -1,0 +1,31 @@
+import { CloudflarePagesContext, jsonResponse } from './_types';
+
+export const onRequestGet = async ({ env }: CloudflarePagesContext) => {
+  return jsonResponse({
+    status: 'ok',
+    providers: {
+      pollinations: {
+        name: 'Pollinations Open-Source (FLUX.1 Schnell)',
+        configured: true,
+        free: true,
+        requiresKey: false,
+      },
+      openai: {
+        name: 'OpenAI DALL-E-3',
+        configured: Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 10),
+        free: false,
+        requiresKey: true,
+      },
+      huggingface: {
+        name: 'Hugging Face Inference (FLUX.1-schnell)',
+        configured: Boolean(
+          (env.HF_TOKEN && env.HF_TOKEN.trim().length > 5) ||
+          (env.HUGGINGFACE_API_KEY && env.HUGGINGFACE_API_KEY.trim().length > 5)
+        ),
+        free: false,
+        requiresKey: true,
+      },
+    },
+    geminiAssistant: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 5),
+  });
+};
