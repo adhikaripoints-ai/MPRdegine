@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Crown,
@@ -11,12 +11,17 @@ import {
   LogOut,
   UserCheck,
   SlidersHorizontal,
+  Smartphone,
+  Landmark,
+  Wallet,
+  ArrowRight,
+  RefreshCw,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useAuth } from '../contexts/AuthContext';
 import { PlanId, formatPlanDisplayName } from '../../shared/subscriptionPlans';
-import { triggerRazorpayCheckout } from '../utils/razorpay';
+import { RazorpayPreferredMethod, triggerRazorpayCheckout } from '../utils/razorpay';
 
 export const PricingModal: React.FC = () => {
   const { lang } = useLanguage();
@@ -31,6 +36,7 @@ export const PricingModal: React.FC = () => {
     closePricing,
     activatePro,
     clearProSession,
+    refreshStatus,
   } = useSubscription();
   const {
     firebaseUser,
@@ -46,12 +52,15 @@ export const PricingModal: React.FC = () => {
   } = useAuth();
 
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('pro_yearly');
+  const [preferredMethod, setPreferredMethod] = useState<RazorpayPreferredMethod>('upi');
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [processing, setProcessing] = useState(false);
+  const [recheckingKeys, setRecheckingKeys] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (plans.length > 0 && !plans.some((p) => p.id === selectedPlanId)) {
@@ -75,11 +84,40 @@ export const PricingModal: React.FC = () => {
   );
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+  const digitsOnly = customerPhone.replace(/\D/g, '');
+  const hasPhoneReady = digitsOnly.length === 10 || (digitsOnly.length >= 11 && digitsOnly.length <= 13);
+
+  const handleRecheckStatus = async () => {
+    setRecheckingKeys(true);
+    await refreshStatus();
+    setRecheckingKeys(false);
+  };
 
   const handlePayWithRazorpay = async () => {
     if (!selectedPlan) return;
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    if (!razorpayConfigured) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      const isCloudflare = host.includes('pages.dev');
+      setErrorMsg(
+        isCloudflare
+          ? pickText(lang, {
+              en: 'Razorpay API keys are not active on this Cloudflare deployment yet. Go to Cloudflare Pages -> Settings -> Variables and Secrets, verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are saved for BOTH Production and Preview, then Retry Deployment.',
+              hi: 'इस Cloudflare साइट पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages -> Settings -> Variables and Secrets में Production व Preview दोनों में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET सेव करके Redeploy करें।',
+              bn: 'এই Cloudflare সাইটে এখনো Razorpay Key চালু হয়নি। Cloudflare Pages -> Settings -> Variables and Secrets-এ Production ও Preview দুই জায়গাতেই RAZORPAY_KEY_ID ও RAZORPAY_KEY_SECRET সেভ করে Retry Deployment করুন।',
+            })
+          : pickText(lang, {
+              en: 'Razorpay keys (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET) are not configured in this AI Studio server preview. Open your Cloudflare Pages URL (mprdegine.pages.dev) for live payments, or add RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in AI Studio Secrets.',
+              hi: 'इस AI Studio प्रीव्यू सर्वर पर Razorpay कुंजियाँ (RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET) सेट नहीं हैं। लाइव भुगतान के लिए अपनी Cloudflare साइट खोलें या AI Studio Secrets में कुंजियाँ जोड़ें।',
+              bn: 'এই AI Studio প্রিভিউ সার্ভারে RAZORPAY_KEY_ID ও RAZORPAY_KEY_SECRET সেট করা নেই। লাইভ পেমেন্ট টেস্ট করতে আপনার Cloudflare সাইট (mprdegine.pages.dev) ব্যবহার করুন অথবা AI Studio Secrets-এ Razorpay Key যোগ করুন।',
+            })
+      );
+      bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setProcessing(true);
 
     let initiatedSubId: string | null = null;
@@ -93,6 +131,7 @@ export const PricingModal: React.FC = () => {
         customerName: customerName || userProfile?.displayName || '',
         customerEmail: customerEmail || userProfile?.email || '',
         customerPhone,
+        preferredMethod,
         onSuccess: async (verifiedProStatus) => {
           activatePro(verifiedProStatus);
 
@@ -132,6 +171,7 @@ export const PricingModal: React.FC = () => {
           }
           setErrorMsg(message);
           setProcessing(false);
+          bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         },
         onDismiss: () => {
           if (initiatedSubId) {
@@ -146,6 +186,7 @@ export const PricingModal: React.FC = () => {
       }
       setErrorMsg(err?.message || 'Unexpected error starting Razorpay checkout.');
       setProcessing(false);
+      bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -158,10 +199,10 @@ export const PricingModal: React.FC = () => {
     : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-rose-500 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20 shrink-0">
               <Crown className="w-5 h-5" />
@@ -175,7 +216,7 @@ export const PricingModal: React.FC = () => {
                     bn: 'ভারত ডিজাইন প্রো (Pro)',
                   })}
                 </h2>
-                {razorpayConfigured && (
+                {razorpayConfigured ? (
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                       razorpayMode === 'live'
@@ -183,7 +224,11 @@ export const PricingModal: React.FC = () => {
                         : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                     }`}
                   >
-                    {razorpayMode === 'live' ? 'Razorpay Live' : 'Razorpay Test Mode'}
+                    {razorpayMode === 'live' ? 'Razorpay Live Ready ✓' : 'Razorpay Test Mode Ready ✓'}
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-rose-500/15 border-rose-500/40 text-rose-300">
+                    Gateway Keys Needed
                   </span>
                 )}
               </div>
@@ -206,7 +251,7 @@ export const PricingModal: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        <div ref={bodyScrollRef} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
           {upgradeReason && !isPro && (
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
@@ -338,102 +383,303 @@ export const PricingModal: React.FC = () => {
             </div>
           )}
 
-          {/* Plan Selection Cards */}
-          {plans.length === 0 ? (
-            <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 text-center space-y-3">
-              <p className="text-xs text-slate-300">
+          {/* Step 1: Plan Selection Cards */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-200">
                 {pickText(lang, {
-                  en: 'Custom Plans Only mode is active, and no active custom plan is published yet.',
-                  hi: 'कस्टम प्लान मोड चालू है, लेकिन अभी कोई सक्रिय कस्टम प्लान प्रकाशित नहीं हुआ है।',
-                  bn: 'Custom Plans Only মোড চালু আছে, কিন্তু এখনো কোনো অ্যাক্টিভ কাস্টম প্ল্যান তৈরি হয়নি।',
+                  en: '1. Select Subscription Plan',
+                  hi: '1. सब्सक्रिप्शन प्लान चुनें',
+                  bn: '১. সাবস্ক্রিপশন প্ল্যান সিলেক্ট করুন',
                 })}
-              </p>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    closePricing();
-                    openAdminPanel();
-                  }}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Add Custom Plan in Admin Panel</span>
-                </button>
+              </span>
+              {selectedPlan && (
+                <span className="text-[11px] font-bold text-amber-300">
+                  Selected: {selectedPlan.name[lang]} (₹{selectedPlan.priceInr})
+                </span>
               )}
             </div>
-          ) : (
-            <div
-              className={`grid gap-3 ${
-                plans.length === 1
-                  ? 'grid-cols-1'
-                  : plans.length >= 3
-                  ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-                  : 'grid-cols-1 sm:grid-cols-2'
-              }`}
-            >
-              {plans.map((plan) => {
-                const isSelected = selectedPlan?.id === plan.id;
-                return (
-                  <button
-                    key={plan.id}
-                    type="button"
-                    onClick={() => setSelectedPlanId(plan.id)}
-                    className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between gap-3 cursor-pointer ${
-                      isSelected
-                        ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
-                        : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-bold text-white">{plan.name[lang]}</div>
-                        <div className="flex items-baseline gap-1 mt-1">
-                          <span className="text-2xl font-black text-amber-400">
-                            ₹{plan.priceInr}
-                          </span>
-                          <span className="text-xs text-slate-400">{plan.intervalLabel[lang]}</span>
-                        </div>
-                      </div>
-                      {plan.badge && (
-                        <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md shrink-0">
-                          {plan.badge[lang]}
-                        </span>
-                      )}
-                    </div>
 
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>
-                          {plan.subtitle
-                            ? plan.subtitle
-                            : plan.id === 'pro_yearly'
-                            ? pickText(lang, {
-                                en: '365 Days · Best value for shops & studios',
-                                hi: '365 दिन · दुकानों और स्टूडियो के लिए सर्वश्रेष्ठ',
-                                bn: '৩৬৫ দিন · দোকান ও ডিজাইনারদের জন্য সেরা সাশ্রয়',
-                              })
-                            : pickText(lang, {
-                                en: `${plan.durationDays} Days · Full Pro export access`,
-                                hi: `${plan.durationDays} दिन · सभी प्रो एक्सपोर्ट सुविधाएँ`,
-                                bn: `${plan.durationDays} দিন · সব প্রো এক্সপোর্ট সুবিধা`,
-                              })}
-                        </span>
-                      </div>
-                      {plan.features?.slice(0, 3).map((feat, idx) => (
-                        <div
-                          key={idx}
-                          className="text-[11px] text-slate-400 flex items-center gap-1.5"
-                        >
-                          <Check className="w-3 h-3 text-emerald-400 shrink-0" />
-                          <span>{feat}</span>
-                        </div>
-                      ))}
-                    </div>
+            {plans.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 text-center space-y-3">
+                <p className="text-xs text-slate-300">
+                  {pickText(lang, {
+                    en: 'Custom Plans Only mode is active, and no active custom plan is published yet.',
+                    hi: 'कस्टम प्लान मोड चालू है, लेकिन अभी कोई सक्रिय कस्टम प्लान प्रकाशित नहीं हुआ है।',
+                    bn: 'Custom Plans Only মোড চালু আছে, কিন্তু এখনো কোনো অ্যাক্টিভ কাস্টম প্ল্যান তৈরি হয়নি।',
+                  })}
+                </p>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closePricing();
+                      openAdminPanel();
+                    }}
+                    className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Add Custom Plan in Admin Panel</span>
                   </button>
-                );
-              })}
+                )}
+              </div>
+            ) : (
+              <div
+                className={`grid gap-3 ${
+                  plans.length === 1
+                    ? 'grid-cols-1'
+                    : plans.length >= 3
+                    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                    : 'grid-cols-1 sm:grid-cols-2'
+                }`}
+              >
+                {plans.map((plan) => {
+                  const isSelected = selectedPlan?.id === plan.id;
+                  return (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      onClick={() => setSelectedPlanId(plan.id)}
+                      className={`p-4 rounded-2xl border-2 text-left transition-all relative flex flex-col justify-between gap-3 cursor-pointer ${
+                        isSelected
+                          ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/15'
+                          : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-bold text-white flex items-center gap-1.5">
+                            <span>{plan.name[lang]}</span>
+                            {isSelected && (
+                              <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 inline-flex items-center justify-center">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-baseline gap-1 mt-1">
+                            <span className="text-2xl font-black text-amber-400">
+                              ₹{plan.priceInr}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              {plan.intervalLabel[lang]}
+                            </span>
+                          </div>
+                        </div>
+                        {plan.badge && (
+                          <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md shrink-0">
+                            {plan.badge[lang]}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span>
+                            {plan.subtitle
+                              ? plan.subtitle
+                              : plan.id === 'pro_yearly'
+                              ? pickText(lang, {
+                                  en: '365 Days · Best value for shops & studios',
+                                  hi: '365 दिन · दुकानों और स्टूडियो के लिए सर्वश्रेष्ठ',
+                                  bn: '৩৬৫ দিন · দোকান ও ডিজাইনারদের জন্য সেরা সাশ্রয়',
+                                })
+                              : pickText(lang, {
+                                  en: `${plan.durationDays} Days · Full Pro export access`,
+                                  hi: `${plan.durationDays} दिन · सभी प्रो एक्सपोर्ट सुविधाएँ`,
+                                  bn: `${plan.durationDays} দিন · সব প্রো এক্সপোর্ট সুবিধা`,
+                                })}
+                          </span>
+                        </div>
+                        {plan.features?.slice(0, 3).map((feat, idx) => (
+                          <div
+                            key={idx}
+                            className="text-[11px] text-slate-400 flex items-center gap-1.5"
+                          >
+                            <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                            <span>{feat}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Step 2: Receipt Details & Preferred Payment Mode */}
+          {!isPro && selectedPlan && (
+            <div className="space-y-4">
+              {/* Preferred Payment Mode Selector */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-200">
+                    {pickText(lang, {
+                      en: '2. Choose Payment Mode',
+                      hi: '2. भुगतान का तरीका चुनें',
+                      bn: '২. পেমেন্ট মোড সিলেক্ট করুন',
+                    })}
+                  </span>
+                  <span className="text-[11px] text-emerald-300 font-semibold">
+                    {preferredMethod === 'upi'
+                      ? 'UPI Highlighted ✓'
+                      : preferredMethod === 'card'
+                      ? 'Card Highlighted ✓'
+                      : preferredMethod === 'netbanking'
+                      ? 'NetBanking Highlighted ✓'
+                      : 'All Modes Active ✓'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(
+                    [
+                      {
+                        id: 'upi',
+                        label: 'UPI / QR',
+                        sub: 'GPay, PhonePe, Paytm',
+                        icon: Smartphone,
+                      },
+                      {
+                        id: 'card',
+                        label: 'Debit / Credit Card',
+                        sub: 'Visa, Mastercard, RuPay',
+                        icon: CreditCard,
+                      },
+                      {
+                        id: 'netbanking',
+                        label: 'NetBanking',
+                        sub: 'SBI, HDFC, ICICI & more',
+                        icon: Landmark,
+                      },
+                      {
+                        id: 'all',
+                        label: 'All Razorpay Modes',
+                        sub: 'Show all options',
+                        icon: Wallet,
+                      },
+                    ] as const
+                  ).map((modeItem) => {
+                    const Icon = modeItem.icon;
+                    const active = preferredMethod === modeItem.id;
+                    return (
+                      <button
+                        key={modeItem.id}
+                        type="button"
+                        onClick={() => setPreferredMethod(modeItem.id)}
+                        className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col gap-1 ${
+                          active
+                            ? 'bg-emerald-500/15 border-emerald-400 text-white shadow-md shadow-emerald-500/15'
+                            : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <Icon
+                            className={`w-4 h-4 ${
+                              active ? 'text-emerald-400' : 'text-slate-400'
+                            }`}
+                          />
+                          {active && (
+                            <span className="w-4 h-4 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs font-bold leading-tight">{modeItem.label}</div>
+                        <div className="text-[10px] text-slate-400 leading-tight">{modeItem.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Basic Details */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-200">
+                    {pickText(lang, {
+                      en: '3. Basic Billing Details',
+                      hi: '3. रसीद विवरण',
+                      bn: '৩. আপনার বেসিক তথ্য দিন',
+                    })}
+                  </span>
+                  {hasPhoneReady && (
+                    <span className="text-[11px] font-semibold text-emerald-300">
+                      Ready for Checkout ✓
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder={pickText(lang, {
+                      en: 'Your Name',
+                      hi: 'आपका नाम',
+                      bn: 'আপনার নাম',
+                    })}
+                    className="px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Email (for receipt)"
+                    className="px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+                  <input
+                    type="tel"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder={pickText(lang, {
+                      en: '10-digit Mobile (+91)',
+                      hi: '10 अंकों का मोबाइल नंबर',
+                      bn: '১০ সংখ্যার মোবাইল নম্বর',
+                    })}
+                    className="px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {razorpayMode === 'test'
+                    ? pickText(lang, {
+                        en: 'Test Mode: Enter your 10-digit mobile, tap Pay below, then inside Razorpay choose Test UPI (success@razorpay) or Test Card.',
+                        hi: 'टेस्ट मोड: 10 अंकों का नंबर डालें, नीचे Pay दबाएँ और Razorpay में Test UPI (success@razorpay) या टेस्ट कार्ड चुनें।',
+                        bn: 'Test Mode চালু আছে: ১০ সংখ্যার মোবাইল দিয়ে নিচের Pay বাটনে চাপুন, তারপর Razorpay-তে Test UPI (success@razorpay) বা টেস্ট কার্ড ব্যবহার করুন।',
+                      })
+                    : pickText(lang, {
+                        en: 'Tip: Enter your 10-digit mobile number above so UPI, Cards & NetBanking open directly inside Razorpay.',
+                        hi: 'टिप: ऊपर 10 अंकों का मोबाइल नंबर भरें ताकि Razorpay में UPI, कार्ड और नेटबैंकिंग सीधे खुलें।',
+                        bn: 'টিপস: উপরে ১০ সংখ্যার মোবাইল নম্বর দিয়ে নিচের Pay বাটনে চাপলে সরাসরি আপনার বাছাই করা পেমেন্ট মোড খুলবে।',
+                      })}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {!razorpayConfigured && (
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  {pickText(lang, {
+                    en: 'Razorpay API keys are not active on this server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Cloudflare Pages (Production & Preview) or AI Studio Secrets, then redeploy.',
+                    hi: 'इस सर्वर पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages (Production और Preview) या AI Studio Secrets में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET जोड़कर Redeploy करें।',
+                    bn: 'এই সার্ভারে এখনো Razorpay Key চালু নেই। Cloudflare Pages-এর Variables and Secrets (Production এবং Preview) অথবা AI Studio Secrets-এ RAZORPAY_KEY_ID এবং RAZORPAY_KEY_SECRET সেভ করে Retry deployment করুন।',
+                  })}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRecheckStatus}
+                disabled={recheckingKeys}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-bold text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${recheckingKeys ? 'animate-spin' : ''}`} />
+                <span>Recheck</span>
+              </button>
             </div>
           )}
 
@@ -508,96 +754,35 @@ export const PricingModal: React.FC = () => {
               </ul>
             </div>
           </div>
-
-          {/* Optional Billing Contact Info */}
-          {!isPro && selectedPlan && (
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-300">
-                {pickText(lang, {
-                  en: 'Receipt Details (Optional)',
-                  hi: 'रसीद विवरण (वैकल्पिक)',
-                  bn: 'রসিদের তথ্য (ঐচ্ছিক)',
-                })}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder={pickText(lang, {
-                    en: 'Your Name',
-                    hi: 'आपका नाम',
-                    bn: 'আপনার নাম',
-                  })}
-                  className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-                />
-                <input
-                  type="email"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="Email (for receipt)"
-                  className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-                />
-                <input
-                  type="tel"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder={pickText(lang, {
-                    en: '10-digit Mobile (+91)',
-                    hi: '10 अंकों का मोबाइल नंबर',
-                    bn: '১০ সংখ্যার মোবাইল নম্বর',
-                  })}
-                  className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-                />
-              </div>
-              <p className="text-[11px] text-slate-400">
-                {razorpayMode === 'test'
-                  ? pickText(lang, {
-                      en: 'Test Mode: Enter your 10-digit mobile, then inside Razorpay use Test UPI (success@razorpay) or Test Card.',
-                      hi: 'टेस्ट मोड: 10 अंकों का नंबर डालें और Razorpay में Test UPI (success@razorpay) या टेस्ट कार्ड चुनें।',
-                      bn: 'Test Mode চালু আছে: ১০ সংখ্যার মোবাইল দিন, এরপর Razorpay পেজে Test UPI (success@razorpay) বা টেস্ট কার্ড ব্যবহার করুন।',
-                    })
-                  : pickText(lang, {
-                      en: 'Tip: Enter your 10-digit mobile number above so UPI, Cards & NetBanking open directly inside Razorpay.',
-                      hi: 'टिप: ऊपर 10 अंकों का मोबाइल नंबर भरें ताकि Razorpay में UPI, कार्ड और नेटबैंकिंग सीधे खुलें।',
-                      bn: 'টিপস: উপরে ১০ সংখ্যার মোবাইল নম্বর দিলে Razorpay-তে UPI, Card ও NetBanking সহজে সিলেক্ট করা যাবে।',
-                    })}
-              </p>
-            </div>
-          )}
-
-          {!razorpayConfigured && (
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <span>
-                {pickText(lang, {
-                  en: 'Razorpay API keys are not detected on this server yet. On Cloudflare Pages, add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET under Settings -> Variables and Secrets, then retry deployment.',
-                  hi: 'इस सर्वर पर अभी Razorpay कुंजियाँ नहीं मिली हैं। Cloudflare Pages में Settings -> Variables and Secrets में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET जोड़कर Redeploy करें।',
-                  bn: 'এই সার্ভারে এখনো Razorpay Key পাওয়া যায়নি। Cloudflare Pages-এর Settings -> Variables and Secrets-এ RAZORPAY_KEY_ID এবং RAZORPAY_KEY_SECRET সেভ করে Retry deployment করুন।',
-                })}
-              </span>
-            </div>
-          )}
         </div>
 
         {/* Footer CTA */}
-        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-t border-slate-800 bg-slate-950/70">
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>
-              {pickText(lang, {
-                en: 'Secured by Razorpay',
-                hi: 'Razorpay द्वारा सुरक्षित',
-                bn: 'Razorpay দ্বারা সুরক্ষিত',
-              })}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 border-t border-slate-800 bg-slate-950/90">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                {pickText(lang, {
+                  en: 'Secured by Razorpay',
+                  hi: 'Razorpay द्वारा सुरक्षित',
+                  bn: 'Razorpay দ্বারা সুরক্ষিত',
+                })}
+              </span>
+            </div>
             <button
               type="button"
               onClick={closePricing}
-              className="px-4 py-2 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-medium transition-colors"
+              className="px-3.5 py-2 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-medium transition-colors sm:hidden"
+            >
+              {pickText(lang, { en: 'Close', hi: 'बंद करें', bn: 'বন্ধ করুন' })}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={closePricing}
+              className="hidden sm:inline-flex px-4 py-2 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-medium transition-colors"
             >
               {pickText(lang, { en: 'Close', hi: 'बंद करें', bn: 'বন্ধ করুন' })}
             </button>
@@ -605,8 +790,12 @@ export const PricingModal: React.FC = () => {
             <button
               type="button"
               onClick={handlePayWithRazorpay}
-              disabled={processing || !razorpayConfigured || !selectedPlan}
-              className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={processing || !selectedPlan}
+              className={`w-full sm:w-auto px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                razorpayConfigured
+                  ? 'bg-gradient-to-r from-emerald-400 via-amber-400 to-amber-500 hover:from-emerald-300 hover:to-amber-400 text-slate-950 shadow-amber-500/25'
+                  : 'bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-slate-950 shadow-rose-500/20'
+              }`}
             >
               {processing ? (
                 <>
@@ -623,20 +812,21 @@ export const PricingModal: React.FC = () => {
                 <span>No Plan Available</span>
               ) : (
                 <>
-                  <CreditCard className="w-4 h-4" />
+                  <CreditCard className="w-4 h-4 shrink-0" />
                   <span>
                     {isPro
                       ? pickText(lang, {
-                          en: `Extend ₹${selectedPlan.priceInr}`,
-                          hi: `आगे बढ़ाएँ ₹${selectedPlan.priceInr}`,
-                          bn: `রিনিউ করুন ₹${selectedPlan.priceInr}`,
+                          en: `Extend ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
+                          hi: `आगे बढ़ाएँ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
+                          bn: `রিনিউ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
                         })
                       : pickText(lang, {
                           en: `Pay ₹${selectedPlan.priceInr} via Razorpay`,
-                          hi: `₹${selectedPlan.priceInr} भुगतान करें`,
-                          bn: `₹${selectedPlan.priceInr} পেমেন্ট করুন`,
+                          hi: `₹${selectedPlan.priceInr} भुगतान करें (Razorpay)`,
+                          bn: `₹${selectedPlan.priceInr} পেমেন্ট করুন (Razorpay)`,
                         })}
                   </span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </>
               )}
             </button>

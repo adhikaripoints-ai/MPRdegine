@@ -616,56 +616,56 @@ export const AdminPanelModal: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 px-5 sm:px-6 pt-3 border-b border-slate-800 bg-slate-950/30 overflow-x-auto">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2.5 sm:py-0 sm:pt-3 border-b border-slate-800 bg-slate-950/40">
           <button
             type="button"
             onClick={() => setActiveTab('wallet')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl sm:rounded-none sm:border-b-2 transition-colors whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer ${
               activeTab === 'wallet'
-                ? 'border-amber-400 text-amber-300'
-                : 'border-transparent text-slate-400 hover:text-white'
+                ? 'bg-amber-500/15 sm:bg-transparent text-amber-300 border border-amber-500/40 sm:border-0 sm:border-b-2 sm:border-amber-400'
+                : 'text-slate-400 hover:text-white border border-slate-800/80 sm:border-0 sm:border-b-2 sm:border-transparent'
             }`}
           >
-            <Wallet className="w-3.5 h-3.5" />
-            <span>Wallet & Revenue ({walletList.length})</span>
+            <Wallet className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Wallet ({walletList.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('custom_plans')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl sm:rounded-none sm:border-b-2 transition-colors whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer ${
               activeTab === 'custom_plans'
-                ? 'border-amber-400 text-amber-300'
-                : 'border-transparent text-slate-400 hover:text-white'
+                ? 'bg-amber-500/15 sm:bg-transparent text-amber-300 border border-amber-500/40 sm:border-0 sm:border-b-2 sm:border-amber-400'
+                : 'text-amber-200/90 hover:text-white border border-amber-500/30 sm:border-0 sm:border-b-2 sm:border-transparent'
             }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>
-              Custom Plans ({allCustomPlans.filter((p) => p.active).length}/{allCustomPlans.length})
+            <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate">
+              Custom Plans ({allCustomPlans.filter((p) => p.active).length})
             </span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('users')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl sm:rounded-none sm:border-b-2 transition-colors whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer ${
               activeTab === 'users'
-                ? 'border-amber-400 text-amber-300'
-                : 'border-transparent text-slate-400 hover:text-white'
+                ? 'bg-amber-500/15 sm:bg-transparent text-amber-300 border border-amber-500/40 sm:border-0 sm:border-b-2 sm:border-amber-400'
+                : 'text-slate-400 hover:text-white border border-slate-800/80 sm:border-0 sm:border-b-2 sm:border-transparent'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>Users & Moderation ({usersList.length})</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Users ({usersList.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('subscriptions')}
-            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl sm:rounded-none sm:border-b-2 transition-colors whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer ${
               activeTab === 'subscriptions'
-                ? 'border-amber-400 text-amber-300'
-                : 'border-transparent text-slate-400 hover:text-white'
+                ? 'bg-amber-500/15 sm:bg-transparent text-amber-300 border border-amber-500/40 sm:border-0 sm:border-b-2 sm:border-amber-400'
+                : 'text-slate-400 hover:text-white border border-slate-800/80 sm:border-0 sm:border-b-2 sm:border-transparent'
             }`}
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Live Subscriptions ({subsList.length})</span>
+            <Activity className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Subs ({subsList.length})</span>
           </button>
         </div>
 
@@ -680,6 +680,35 @@ export const AdminPanelModal: React.FC = () => {
           {/* TAB 1: WALLET & REVENUE LEDGER */}
           {activeTab === 'wallet' && (
             <div className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-slate-950 to-emerald-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <SlidersHorizontal className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <div className="font-bold text-white">
+                      {pickText(lang, {
+                        en: `Custom Plan Mode (${planMode.replace('_', ' ').toUpperCase()})`,
+                        hi: `कस्टम प्लान मोड (${planMode.replace('_', ' ').toUpperCase()})`,
+                        bn: `কাস্টম প্ল্যান মোড (${planMode.replace('_', ' ').toUpperCase()})`,
+                      })}
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      {pickText(lang, {
+                        en: 'Set your own subscription plans, custom ₹ prices, validity days & badges.',
+                        hi: 'अपने कस्टम प्लान, कीमत (₹) और वैधता दिन सेट करें।',
+                        bn: 'নিজের মতো করে প্ল্যানের নাম, দাম (₹) ও মেয়াদ সেট করতে এখানে যান।',
+                      })}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('custom_plans')}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap cursor-pointer shrink-0"
+                >
+                  Open Custom Plans →
+                </button>
+              </div>
+
               <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="text-xs text-slate-400">Lifetime Collected Subscription Revenue</div>

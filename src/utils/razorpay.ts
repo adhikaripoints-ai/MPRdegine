@@ -10,11 +10,14 @@ declare global {
   }
 }
 
+export type RazorpayPreferredMethod = 'all' | 'upi' | 'card' | 'netbanking';
+
 export interface RazorpayCheckoutParams {
   plan: SubscriptionPlan;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
+  preferredMethod?: RazorpayPreferredMethod;
   onSuccess: (proStatus: ProStatusData) => void;
   onError: (message: string) => void;
   onDismiss?: () => void;
@@ -67,6 +70,7 @@ export async function triggerRazorpayCheckout({
   customerName = '',
   customerEmail = '',
   customerPhone = '',
+  preferredMethod = 'all',
   onSuccess,
   onError,
   onDismiss,
@@ -170,6 +174,29 @@ export async function triggerRazorpayCheckout({
       }
     },
   };
+
+  if (preferredMethod && preferredMethod !== 'all') {
+    const blockLabel =
+      preferredMethod === 'upi'
+        ? 'Pay Using UPI (Recommended)'
+        : preferredMethod === 'card'
+        ? 'Pay Using Card'
+        : 'Pay Using NetBanking';
+    options.config = {
+      display: {
+        blocks: {
+          preferred: {
+            name: blockLabel,
+            instruments: [{ method: preferredMethod }],
+          },
+        },
+        sequence: ['block.preferred'],
+        preferences: {
+          show_default_blocks: true,
+        },
+      },
+    };
+  }
 
   if (data.checkoutType === 'subscription' && data.subscriptionId) {
     options.subscription_id = data.subscriptionId;
