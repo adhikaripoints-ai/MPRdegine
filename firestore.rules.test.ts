@@ -1,5 +1,5 @@
 /**
- * Security Rule Verification Payloads ("Dirty Dozen") for Bharat Design Firestore Rules.
+ * Security Rule Verification Payloads ("Dirty Dozen+") for Bharat Design Firestore Rules.
  * Documents expected PERMISSION_DENIED cases verified against firestore.rules.
  */
 export const DIRTY_DOZEN_CASES = [
@@ -33,7 +33,7 @@ export const DIRTY_DOZEN_CASES = [
     expected: 'PERMISSION_DENIED',
   },
   {
-    name: '5. Self-assigned Pro plan without verified payment subscription batch',
+    name: '5. Self-assigned Pro or custom plan without verified payment subscription batch',
     path: '/users/u1',
     operation: 'update',
     auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
@@ -92,6 +92,22 @@ export const DIRTY_DOZEN_CASES = [
     operation: 'update',
     auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
     payload: { status: 'active' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '13. Non-admin user attempting to create or modify /custom_plans or /site_settings',
+    path: '/custom_plans/custom_hack',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { planId: 'custom_hack', name: 'Free Pro', priceInr: 1, durationDays: 3650 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '14. Out-of-bounds priceInr <= 0 or durationDays <= 0 on /custom_plans',
+    path: '/custom_plans/custom_bad_price',
+    operation: 'create',
+    auth: { uid: 'admin', token: { email: 'prodyutadhikari99@gmail.com', email_verified: true } },
+    payload: { planId: 'custom_bad_price', name: 'Invalid', priceInr: 0, durationDays: 0 },
     expected: 'PERMISSION_DENIED',
   },
 ];

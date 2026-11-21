@@ -15,6 +15,12 @@ import {
   IndianRupee,
   ArrowDownLeft,
   ArrowUpRight,
+  ExternalLink,
+  SlidersHorizontal,
+  Plus,
+  Pencil,
+  Sparkles,
+  Power,
 } from 'lucide-react';
 import {
   collection,
@@ -35,22 +41,105 @@ import {
   WalletTransactionDoc,
   AccountStatus,
 } from '../contexts/AuthContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
+import {
+  CustomPlanRecord,
+  PLAN_CONSTRAINTS,
+  PlanDisplayMode,
+  SUBSCRIPTION_PLANS,
+  customPlanToSubscriptionPlan,
+  formatPlanDisplayName,
+} from '../../shared/subscriptionPlans';
+
+interface PlanFormState {
+  editingPlanId: string | null;
+  name: string;
+  priceInr: string;
+  durationDays: string;
+  subtitle: string;
+  badge: string;
+  featuresText: string;
+  razorpayPlanId: string;
+  sortOrder: string;
+  active: boolean;
+}
+
+const EMPTY_PLAN_FORM: PlanFormState = {
+  editingPlanId: null,
+  name: '',
+  priceInr: '49',
+  durationDays: '30',
+  subtitle: 'Full HD & 3x Ultra-HD Flex Print Export',
+  badge: 'CUSTOM OFFER',
+  featuresText: '2x HD & 3x Ultra-HD Flex Export\nCommercial Print Ready\nInstant UPI / Card Activation',
+  razorpayPlanId: '',
+  sortOrder: '10',
+  active: true,
+};
+
+const STARTER_PRESETS: Array<{ label: string; data: Omit<PlanFormState, 'editingPlanId' | 'active'> }> = [
+  {
+    label: '7-Day Mini ₹29',
+    data: {
+      name: '7-Day Express Pass',
+      priceInr: '29',
+      durationDays: '7',
+      subtitle: '7 Days · Quick shop & event print pack',
+      badge: 'MINI PASS',
+      featuresText: '7 Days Unlimited 2x/3x HD Export\nZero Watermark Vector & PNG\nInstant Razorpay Activation',
+      razorpayPlanId: '',
+      sortOrder: '5',
+    },
+  },
+  {
+    label: 'Festival Offer ₹49',
+    data: {
+      name: 'Festival Special Pro',
+      priceInr: '49',
+      durationDays: '30',
+      subtitle: '30 Days · Limited-time 50% discount',
+      badge: '50% OFF',
+      featuresText: '30 Days Full Pro Membership\n3x Ultra-HD Flex Print Exports\nPriority Banner & Ad Templates',
+      razorpayPlanId: '',
+      sortOrder: '10',
+    },
+  },
+  {
+    label: 'Studio 90 Days ₹199',
+    data: {
+      name: 'Studio Quarterly',
+      priceInr: '199',
+      durationDays: '90',
+      subtitle: '90 Days · Built for flex shops & agencies',
+      badge: 'POPULAR',
+      featuresText: '90 Days Commercial Pro License\nUltra-HD Print & Social Media Kit\nMulti-Device Cloud Account Sync',
+      razorpayPlanId: '',
+      sortOrder: '15',
+    },
+  },
+];
 
 export const AdminPanelModal: React.FC = () => {
   const { lang } = useLanguage();
   const { isAdmin, firebaseUser, isAdminPanelOpen, closeAdminPanel } = useAuth();
+  const { plans, planMode } = useSubscription();
 
-  const [activeTab, setActiveTab] = useState<'wallet' | 'users' | 'subscriptions'>('wallet');
+  const [activeTab, setActiveTab] = useState<'wallet' | 'users' | 'subscriptions' | 'custom_plans'>(
+    'wallet'
+  );
   const [usersList, setUsersList] = useState<UserProfileDoc[]>([]);
   const [subsList, setSubsList] = useState<SubscriptionHistoryDoc[]>([]);
   const [walletList, setWalletList] = useState<WalletTransactionDoc[]>([]);
+  const [allCustomPlans, setAllCustomPlans] = useState<CustomPlanRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus | 'pro'>('all');
+  const [grantPlanId, setGrantPlanId] = useState<string>('pro_monthly');
   const [actionTargetUid, setActionTargetUid] = useState<string | null>(null);
   const [moderationReason, setModerationReason] = useState('');
   const [payoutAmount, setPayoutAmount] = useState('');
   const [payoutNote, setPayoutNote] = useState('');
+  const [planForm, setPlanForm] = useState<PlanFormState>(EMPTY_PLAN_FORM);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -81,12 +170,32 @@ export const AdminPanelModal: React.FC = () => {
       (error) => handleFirestoreError(error, OperationType.LIST, 'wallet_transactions')
     );
 
+    const unsubCustomPlans = onSnapshot(
+      collection(db, 'custom_plans'),
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => d.data() as CustomPlanRecord)
+          .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+        setAllCustomPlans(rows);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'custom_plans')
+    );
+
     return () => {
       unsubUsers();
       unsubSubs();
       unsubWallet();
+      unsubCustomPlans();
     };
   }, [isAdminPanelOpen, isAdmin]);
+
+  const grantablePlans = useMemo(() => {
+    const customMapped = allCustomPlans
+      .filter((p) => p.active)
+      .map(customPlanToSubscriptionPlan);
+    const seen = new Set(customMapped.map((p) => p.id));
+    return [...customMapped, ...SUBSCRIPTION_PLANS.filter((p) => !seen.has(p.id))];
+  }, [allCustomPlans]);
 
   const walletStats = useMemo(() => {
     let totalCredits = 0;
@@ -126,7 +235,157 @@ export const AdminPanelModal: React.FC = () => {
 
   const notify = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
+  const handleSetPlanMode = async (mode: PlanDisplayMode) => {
+    if (!firebaseUser) return;
+    setBusyId('plan_mode');
+    try {
+      await setDoc(doc(db, 'site_settings', 'plans_config'), {
+        settingId: 'plans_config',
+        mode,
+        updatedBy: firebaseUser.uid,
+        updatedAt: serverTimestamp(),
+      });
+      const label =
+        mode === 'custom_only'
+          ? 'Custom Plans Only Mode'
+          : mode === 'hybrid'
+          ? 'Hybrid Mode (Custom + Default)'
+          : 'Default Plans Only Mode';
+      notify(`Pricing display switched to: ${label}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'site_settings/plans_config');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSaveCustomPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = planForm.name.trim().slice(0, PLAN_CONSTRAINTS.MAX_NAME_LEN);
+    const priceNum = Math.round(Number(planForm.priceInr));
+    const daysNum = Math.round(Number(planForm.durationDays));
+    const sortNum = Math.max(
+      0,
+      Math.min(PLAN_CONSTRAINTS.MAX_SORT_ORDER, Math.round(Number(planForm.sortOrder) || 0))
+    );
+
+    if (!cleanName) {
+      notify('Please enter a plan name.');
+      return;
+    }
+    if (
+      !Number.isFinite(priceNum) ||
+      priceNum < PLAN_CONSTRAINTS.MIN_PRICE_INR ||
+      priceNum > PLAN_CONSTRAINTS.MAX_PRICE_INR
+    ) {
+      notify(
+        `Price must be between ₹${PLAN_CONSTRAINTS.MIN_PRICE_INR} and ₹${PLAN_CONSTRAINTS.MAX_PRICE_INR}.`
+      );
+      return;
+    }
+    if (
+      !Number.isFinite(daysNum) ||
+      daysNum < PLAN_CONSTRAINTS.MIN_DURATION_DAYS ||
+      daysNum > PLAN_CONSTRAINTS.MAX_DURATION_DAYS
+    ) {
+      notify(
+        `Validity days must be between ${PLAN_CONSTRAINTS.MIN_DURATION_DAYS} and ${PLAN_CONSTRAINTS.MAX_DURATION_DAYS} days.`
+      );
+      return;
+    }
+
+    const slug =
+      cleanName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 32) || 'plan';
+    const planId =
+      planForm.editingPlanId || `custom_${slug}_${Date.now().toString(36)}`.slice(0, 128);
+
+    const payload = {
+      planId,
+      name: cleanName,
+      subtitle: planForm.subtitle.trim().slice(0, PLAN_CONSTRAINTS.MAX_SUBTITLE_LEN),
+      badge: planForm.badge.trim().slice(0, PLAN_CONSTRAINTS.MAX_BADGE_LEN),
+      priceInr: priceNum,
+      durationDays: daysNum,
+      featuresText: planForm.featuresText.trim().slice(0, PLAN_CONSTRAINTS.MAX_FEATURES_LEN),
+      razorpayPlanId: planForm.razorpayPlanId.trim().slice(0, PLAN_CONSTRAINTS.MAX_RZP_PLAN_LEN),
+      active: Boolean(planForm.active),
+      sortOrder: sortNum,
+    };
+
+    setBusyId('save_plan');
+    try {
+      if (planForm.editingPlanId) {
+        await updateDoc(doc(db, 'custom_plans', planId), {
+          ...payload,
+          updatedAt: serverTimestamp(),
+        });
+        notify(`Updated custom plan "${cleanName}" (₹${priceNum} / ${daysNum}d).`);
+      } else {
+        await setDoc(doc(db, 'custom_plans', planId), {
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        notify(`Created new custom plan "${cleanName}" (₹${priceNum} / ${daysNum}d).`);
+      }
+      setPlanForm(EMPTY_PLAN_FORM);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `custom_plans/${planId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleEditCustomPlan = (plan: CustomPlanRecord) => {
+    setPlanForm({
+      editingPlanId: plan.planId,
+      name: plan.name,
+      priceInr: String(plan.priceInr),
+      durationDays: String(plan.durationDays),
+      subtitle: plan.subtitle || '',
+      badge: plan.badge || '',
+      featuresText: plan.featuresText || '',
+      razorpayPlanId: plan.razorpayPlanId || '',
+      sortOrder: String(plan.sortOrder ?? 10),
+      active: plan.active,
+    });
+  };
+
+  const handleToggleCustomPlanActive = async (plan: CustomPlanRecord) => {
+    setBusyId(plan.planId);
+    try {
+      await updateDoc(doc(db, 'custom_plans', plan.planId), {
+        active: !plan.active,
+        updatedAt: serverTimestamp(),
+      });
+      notify(`${plan.name} is now ${!plan.active ? 'ACTIVE' : 'PAUSED'}.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `custom_plans/${plan.planId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCustomPlan = async (plan: CustomPlanRecord) => {
+    setBusyId(plan.planId);
+    try {
+      await deleteDoc(doc(db, 'custom_plans', plan.planId));
+      if (planForm.editingPlanId === plan.planId) {
+        setPlanForm(EMPTY_PLAN_FORM);
+      }
+      notify(`Deleted custom plan "${plan.name}".`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `custom_plans/${plan.planId}`);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleModerateUser = async (
@@ -182,14 +441,20 @@ export const AdminPanelModal: React.FC = () => {
     setBusyId(targetUser.uid);
     try {
       if (grant) {
-        const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+        const chosenPlan =
+          grantablePlans.find((p) => p.id === grantPlanId) ||
+          grantablePlans[0] ||
+          SUBSCRIPTION_PLANS[0];
+        const expiresAt = Date.now() + (chosenPlan.durationDays || 30) * 24 * 60 * 60 * 1000;
         await updateDoc(doc(db, 'users', targetUser.uid), {
-          plan: 'pro_monthly',
+          plan: chosenPlan.id,
           planExpiresAt: expiresAt,
           activeSubId: `admin_grant_${Date.now()}`,
           updatedAt: serverTimestamp(),
         });
-        notify(`Granted 30-day Pro access to ${targetUser.email}`);
+        notify(
+          `Granted ${chosenPlan.name.en} (${chosenPlan.durationDays}d) to ${targetUser.email}`
+        );
       } else {
         await updateDoc(doc(db, 'users', targetUser.uid), {
           plan: 'free',
@@ -280,12 +545,31 @@ export const AdminPanelModal: React.FC = () => {
             </div>
           </div>
 
-          <button
-            onClick={closeAdminPanel}
-            className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="?test_user=1"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-[11px] font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              title="Open a separate isolated tab to test user registration/login without logging out Admin"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {pickText(lang, {
+                  en: 'Test User Tab',
+                  hi: 'टेस्ट यूज़र टैब',
+                  bn: 'টেস্ট ইউজার ট্যাব',
+                })}
+              </span>
+            </a>
+
+            <button
+              onClick={closeAdminPanel}
+              className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Summary Metrics Strip */}
@@ -347,6 +631,20 @@ export const AdminPanelModal: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('custom_plans')}
+            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'custom_plans'
+                ? 'border-amber-400 text-amber-300'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>
+              Custom Plans ({allCustomPlans.filter((p) => p.active).length}/{allCustomPlans.length})
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('users')}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'users'
@@ -378,7 +676,7 @@ export const AdminPanelModal: React.FC = () => {
         )}
 
         {/* Tab Content */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
           {/* TAB 1: WALLET & REVENUE LEDGER */}
           {activeTab === 'wallet' && (
             <div className="space-y-4">
@@ -478,7 +776,401 @@ export const AdminPanelModal: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 2: USERS & MODERATION (BAN / BLOCK / KICK / REMOVE) */}
+          {/* TAB 2: CUSTOM PLANS & MODE BUILDER */}
+          {activeTab === 'custom_plans' && (
+            <div className="space-y-5">
+              {/* Plan Display Mode Switcher */}
+              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>
+                        {pickText(lang, {
+                          en: 'Pricing Display Mode',
+                          hi: 'प्लान डिस्प्ले मोड',
+                          bn: 'প্ল্যান ডিসপ্লে মোড',
+                        })}
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      {pickText(lang, {
+                        en: 'Choose whether users see only your custom plans, both custom + default plans, or default plans.',
+                        hi: 'चुनें कि यूज़र्स को सिर्फ आपके कस्टम प्लान दिखें या डिफ़ॉल्ट प्लान भी दिखें।',
+                        bn: 'সিলেক্ট করুন ইউজাররা শুধু আপনার তৈরি কাস্টম প্ল্যান দেখবে নাকি ডিফল্ট প্ল্যানও দেখবে।',
+                      })}
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 uppercase">
+                    Active: {planMode.replace('_', ' ')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {(
+                    [
+                      {
+                        id: 'custom_only',
+                        title: 'Custom Plans Only',
+                        desc: 'Hide default ₹99 / ₹799 plans and show only your custom plans.',
+                      },
+                      {
+                        id: 'hybrid',
+                        title: 'Hybrid (Custom + Default)',
+                        desc: 'Show your custom offers together with ₹99 Monthly & ₹799 Yearly.',
+                      },
+                      {
+                        id: 'default_only',
+                        title: 'Default Plans Only',
+                        desc: 'Temporarily show only standard ₹99 Monthly & ₹799 Yearly.',
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const selected = planMode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={busyId === 'plan_mode'}
+                        onClick={() => handleSetPlanMode(item.id)}
+                        className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-amber-500/15 border-amber-400 shadow-md shadow-amber-500/10'
+                            : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-white">{item.title}</span>
+                          {selected && <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />}
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-1">{item.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Create / Edit Custom Plan Form */}
+              <form
+                onSubmit={handleSaveCustomPlan}
+                className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                      {planForm.editingPlanId ? (
+                        <>
+                          <Pencil className="w-4 h-4 text-amber-400" />
+                          <span>Edit Custom Plan</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4 text-emerald-400" />
+                          <span>Create New Custom Plan</span>
+                        </>
+                      )}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Every custom plan automatically works with Razorpay UPI, Cards & NetBanking.
+                    </p>
+                  </div>
+
+                  {!planForm.editingPlanId && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] text-slate-500 uppercase font-bold">
+                        Quick Fill:
+                      </span>
+                      {STARTER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            setPlanForm({
+                              editingPlanId: null,
+                              ...preset.data,
+                              active: true,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-amber-300 font-semibold cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Plan Name (max 60 chars) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={PLAN_CONSTRAINTS.MAX_NAME_LEN}
+                      value={planForm.name}
+                      onChange={(e) => setPlanForm((prev) => ({ ...prev, name: e.target.value }))}
+                      placeholder="e.g. Festival Special Pro"
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Price (₹1 – ₹1,00,000) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={PLAN_CONSTRAINTS.MIN_PRICE_INR}
+                      max={PLAN_CONSTRAINTS.MAX_PRICE_INR}
+                      value={planForm.priceInr}
+                      onChange={(e) =>
+                        setPlanForm((prev) => ({ ...prev, priceInr: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Validity (Days: 1–3650) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={PLAN_CONSTRAINTS.MIN_DURATION_DAYS}
+                      max={PLAN_CONSTRAINTS.MAX_DURATION_DAYS}
+                      value={planForm.durationDays}
+                      onChange={(e) =>
+                        setPlanForm((prev) => ({ ...prev, durationDays: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Subtitle / Offer Line
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={PLAN_CONSTRAINTS.MAX_SUBTITLE_LEN}
+                      value={planForm.subtitle}
+                      onChange={(e) =>
+                        setPlanForm((prev) => ({ ...prev, subtitle: e.target.value }))
+                      }
+                      placeholder="e.g. 30 Days · Ultra-HD Flex & Poster Downloads"
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Badge Tag (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={PLAN_CONSTRAINTS.MAX_BADGE_LEN}
+                      value={planForm.badge}
+                      onChange={(e) => setPlanForm((prev) => ({ ...prev, badge: e.target.value }))}
+                      placeholder="e.g. BEST VALUE"
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Sort Order (0–1000)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={PLAN_CONSTRAINTS.MAX_SORT_ORDER}
+                      value={planForm.sortOrder}
+                      onChange={(e) =>
+                        setPlanForm((prev) => ({ ...prev, sortOrder: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-300">
+                      Included Features (1 feature per line)
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={PLAN_CONSTRAINTS.MAX_FEATURES_LEN}
+                      value={planForm.featuresText}
+                      onChange={(e) =>
+                        setPlanForm((prev) => ({ ...prev, featuresText: e.target.value }))
+                      }
+                      placeholder="2x HD & 3x Ultra-HD Flex Print Export&#10;Commercial Print Quality"
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-2">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-300">
+                        Optional Razorpay Plan ID (leave blank for standard UPI/Card)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={PLAN_CONSTRAINTS.MAX_RZP_PLAN_LEN}
+                        value={planForm.razorpayPlanId}
+                        onChange={(e) =>
+                          setPlanForm((prev) => ({ ...prev, razorpayPlanId: e.target.value }))
+                        }
+                        placeholder="plan_xxxxxx (optional)"
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-1">
+                      <input
+                        type="checkbox"
+                        checked={planForm.active}
+                        onChange={(e) =>
+                          setPlanForm((prev) => ({ ...prev, active: e.target.checked }))
+                        }
+                        className="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500"
+                      />
+                      <span>Active & Visible on Storefront immediately</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+                  {planForm.editingPlanId && (
+                    <button
+                      type="button"
+                      onClick={() => setPlanForm(EMPTY_PLAN_FORM)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={busyId === 'save_plan'}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    {planForm.editingPlanId ? 'Save Plan Changes' : 'Add Custom Plan'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Saved Custom Plans List */}
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-bold text-slate-300">
+                  Saved Custom Plans ({allCustomPlans.length})
+                </h3>
+                {allCustomPlans.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-500">
+                    No custom plans created yet. Use a Quick Fill preset or the form above to add your own custom pricing plan!
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {allCustomPlans.map((plan) => (
+                      <div
+                        key={plan.planId}
+                        className={`p-4 rounded-2xl border space-y-3 text-xs ${
+                          plan.active
+                            ? 'bg-slate-950 border-slate-800'
+                            : 'bg-slate-950/50 border-slate-800/60 opacity-75'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-extrabold text-white">{plan.name}</span>
+                              {plan.badge && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                  {plan.badge}
+                                </span>
+                              )}
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                                  plan.active
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : 'bg-slate-800 text-slate-400'
+                                }`}
+                              >
+                                {plan.active ? 'Active' : 'Paused'}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline gap-2 mt-1">
+                              <span className="text-xl font-black text-amber-400">
+                                ₹{plan.priceInr}
+                              </span>
+                              <span className="text-slate-400">/ {plan.durationDays} days</span>
+                              <span className="text-[10px] text-slate-500 font-mono">
+                                · #{plan.sortOrder}
+                              </span>
+                            </div>
+                            {plan.subtitle && (
+                              <div className="text-[11px] text-slate-400 mt-1">{plan.subtitle}</div>
+                            )}
+                          </div>
+                        </div>
+
+                        {plan.featuresText && (
+                          <div className="text-[11px] text-slate-300 bg-slate-900/70 p-2.5 rounded-xl border border-slate-800/80 whitespace-pre-line">
+                            {plan.featuresText}
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                          <span className="text-[10px] text-slate-500 font-mono truncate">
+                            {plan.razorpayPlanId
+                              ? `Rzp Sub: ${plan.razorpayPlanId}`
+                              : 'Razorpay Orders API (UPI/Card)'}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={busyId === plan.planId}
+                              onClick={() => handleToggleCustomPlanActive(plan)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                                plan.active
+                                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                                  : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300'
+                              }`}
+                            >
+                              <Power className="w-3 h-3" />
+                              <span>{plan.active ? 'Pause' : 'Activate'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleEditCustomPlan(plan)}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === plan.planId}
+                              onClick={() => handleDeleteCustomPlan(plan)}
+                              className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/30 cursor-pointer"
+                              title="Delete Plan"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: USERS & MODERATION (BAN / BLOCK / KICK / REMOVE) */}
           {activeTab === 'users' && (
             <div className="space-y-3">
               <div className="flex flex-col sm:flex-row gap-2">
@@ -492,7 +1184,19 @@ export const AdminPanelModal: React.FC = () => {
                     className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
-                <div className="flex items-center gap-1 overflow-x-auto">
+                <div className="flex items-center gap-2 overflow-x-auto">
+                  <select
+                    value={grantPlanId}
+                    onChange={(e) => setGrantPlanId(e.target.value)}
+                    className="px-3 py-2 bg-slate-950 border border-amber-500/40 rounded-xl text-[11px] font-bold text-amber-300 focus:outline-none"
+                    title="Select which plan Grant Pro assigns to a user"
+                  >
+                    {grantablePlans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        Grant: {p.name.en} (₹{p.priceInr} / {p.durationDays}d)
+                      </option>
+                    ))}
+                  </select>
                   {(['all', 'active', 'pro', 'banned', 'blocked', 'kicked'] as const).map((f) => (
                     <button
                       key={f}
@@ -543,7 +1247,7 @@ export const AdminPanelModal: React.FC = () => {
                               </span>
                               {isUserPro && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                  {u.plan}
+                                  {formatPlanDisplayName(u.plan, plans)}
                                 </span>
                               )}
                               {u.emailVerified && (
@@ -668,7 +1372,7 @@ export const AdminPanelModal: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 3: LIVE SUBSCRIPTION ACTIVITY & HISTORY */}
+          {/* TAB 4: LIVE SUBSCRIPTION ACTIVITY & HISTORY */}
           {activeTab === 'subscriptions' && (
             <div className="space-y-2.5">
               {subsList.length === 0 ? (
@@ -699,8 +1403,11 @@ export const AdminPanelModal: React.FC = () => {
                         </span>
                       </div>
                       <div className="text-slate-400 mt-0.5">
-                        Plan: <strong className="text-amber-300">{sub.planId}</strong> · Amount:{' '}
-                        <strong className="text-emerald-300">₹{sub.amountInr}</strong>
+                        Plan:{' '}
+                        <strong className="text-amber-300">
+                          {formatPlanDisplayName(sub.planId, plans)}
+                        </strong>{' '}
+                        · Amount: <strong className="text-emerald-300">₹{sub.amountInr}</strong>
                       </div>
                       <div className="text-[10px] text-slate-500 font-mono mt-0.5">
                         Pay ID: {sub.razorpayPaymentId || 'Pending checkout'} · Order:{' '}

@@ -64,6 +64,38 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidCustomPlan(data, planId) {
+      return data.keys().hasAll([
+          'planId', 'name', 'subtitle', 'badge', 'priceInr', 'durationDays',
+          'featuresText', 'razorpayPlanId', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'planId', 'name', 'subtitle', 'badge', 'priceInr', 'durationDays',
+          'featuresText', 'razorpayPlanId', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.planId) && data.planId == planId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.subtitle is string && data.subtitle.size() <= 120 &&
+        data.badge is string && data.badge.size() <= 40 &&
+        data.priceInr is number && data.priceInr >= 1 && data.priceInr <= 100000 &&
+        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650 &&
+        data.featuresText is string && data.featuresText.size() <= 500 &&
+        data.razorpayPlanId is string && data.razorpayPlanId.size() <= 100 &&
+        data.active is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlanConfig(data, settingId) {
+      return data.keys().hasAll(['settingId', 'mode', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['settingId', 'mode', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.settingId) && data.settingId == settingId &&
+        data.mode in ['hybrid', 'custom_only', 'default_only'] &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidUserAccount(data, userId) {
       return data.keys().hasAll([
           'uid', 'email', 'displayName', 'emailVerified', 'pinHash', 'pinSalt',
@@ -84,7 +116,7 @@ service cloud.firestore {
         data.role in ['user', 'admin'] &&
         data.status in ['active', 'banned', 'blocked', 'kicked'] &&
         data.banReason is string && data.banReason.size() <= 300 &&
-        data.plan in ['free', 'pro_monthly', 'pro_yearly'] &&
+        isValidId(data.plan) &&
         data.planExpiresAt is number && data.planExpiresAt >= 0 &&
         data.activeSubId is string && data.activeSubId.size() <= 128 &&
         data.lastActivity is string && data.lastActivity.size() <= 120 &&
@@ -107,7 +139,7 @@ service cloud.firestore {
         isValidId(data.userId) &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 150 &&
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
-        data.planId in ['pro_monthly', 'pro_yearly'] &&
+        isValidId(data.planId) &&
         data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 100000 &&
         data.status in ['initiated', 'active', 'failed', 'cancelled', 'revoked'] &&
         data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 100 &&
@@ -133,7 +165,7 @@ service cloud.firestore {
         isValidId(data.userId) &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 150 &&
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
-        data.planId in ['pro_monthly', 'pro_yearly', 'wallet_adjustment'] &&
+        isValidId(data.planId) &&
         data.type in ['credit', 'debit'] &&
         data.amountInr is number && data.amountInr > 0 && data.amountInr <= 100000 &&
         data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 100 &&
@@ -155,6 +187,42 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(adminUid) && isBootstrappedAdmin();
+    }
+
+    // Non-PII public subscription plan catalog managed exclusively by Admin
+    match /custom_plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if resource.data.active == true || isBootstrappedAdmin();
+      allow create: if isValidId(planId) &&
+        isAdmin() &&
+        isValidCustomPlan(incoming(), planId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(planId) &&
+        isAdmin() &&
+        isValidCustomPlan(incoming(), planId) &&
+        incoming().planId == existing().planId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    // Non-PII global pricing mode configuration managed exclusively by Admin
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'plans_config' || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidPlanConfig(incoming(), settingId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidPlanConfig(incoming(), settingId) &&
+        incoming().settingId == existing().settingId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
     }
 
     match /users/{userId} {
@@ -201,10 +269,13 @@ service cloud.firestore {
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'plan', 'planExpiresAt', 'activeSubId', 'lastActivity', 'updatedAt'
                 ]) &&
-                incoming().plan in ['pro_monthly', 'pro_yearly'] &&
+                incoming().plan != 'free' &&
+                isValidId(incoming().plan) &&
                 incoming().planExpiresAt > 0 &&
                 isValidId(incoming().activeSubId) &&
                 existsAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)) &&
+                getAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)).data.userId == request.auth.uid &&
+                getAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)).data.planId == incoming().plan &&
                 getAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)).data.status == 'active' &&
                 getAfter(/databases/$(database)/documents/subscriptions/$(incoming().activeSubId)).data.razorpayPaymentId.size() >= 5
               )

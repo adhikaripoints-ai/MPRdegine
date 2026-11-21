@@ -1,8 +1,19 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { PlanId, SUBSCRIPTION_PLANS, SubscriptionPlan } from '../../shared/subscriptionPlans';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import {
+  CustomPlanRecord,
+  PlanConfigSettingRecord,
+  PlanDisplayMode,
+  PlanId,
+  SUBSCRIPTION_PLANS,
+  SubscriptionPlan,
+  customPlanToSubscriptionPlan,
+} from '../../shared/subscriptionPlans';
 import { useAuth } from './AuthContext';
+import { IS_ISOLATED_TEST_TAB, OperationType, db, handleFirestoreError } from '../firebase';
 
 const PRO_STORAGE_KEY = 'bharat_design_pro_session_v1';
+const getProStorage = (): Storage => (IS_ISOLATED_TEST_TAB ? sessionStorage : localStorage);
 
 export interface ProStatusData {
   active: boolean;
@@ -24,7 +35,10 @@ interface SubscriptionContextValue {
   razorpayMode: 'live' | 'test' | 'unconfigured';
   subscriptionsEnabled: boolean;
   plans: SubscriptionPlan[];
+  customPlans: CustomPlanRecord[];
+  planMode: PlanDisplayMode;
   loadingStatus: boolean;
+  loadingCustomPlans: boolean;
   isPricingOpen: boolean;
   upgradeReason: string | null;
   openPricing: (reason?: string) => void;
@@ -42,8 +56,11 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [razorpayConfigured, setRazorpayConfigured] = useState(false);
   const [razorpayMode, setRazorpayMode] = useState<'live' | 'test' | 'unconfigured'>('unconfigured');
   const [subscriptionsEnabled, setSubscriptionsEnabled] = useState(false);
-  const [plans, setPlans] = useState<SubscriptionPlan[]>(SUBSCRIPTION_PLANS);
+  const [defaultPlans, setDefaultPlans] = useState<SubscriptionPlan[]>(SUBSCRIPTION_PLANS);
+  const [customPlans, setCustomPlans] = useState<CustomPlanRecord[]>([]);
+  const [planMode, setPlanMode] = useState<PlanDisplayMode>('hybrid');
   const [loadingStatus, setLoadingStatus] = useState(true);
+  const [loadingCustomPlans, setLoadingCustomPlans] = useState(true);
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
 
@@ -57,12 +74,12 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setRazorpayMode(data.mode || 'unconfigured');
         setSubscriptionsEnabled(Boolean(data.subscriptionsEnabled));
         if (Array.isArray(data.plans) && data.plans.length > 0) {
-          setPlans(data.plans);
+          setDefaultPlans(data.plans);
         }
       }
 
       // Verify any saved Pro token with server
-      const savedRaw = localStorage.getItem(PRO_STORAGE_KEY);
+      const savedRaw = getProStorage().getItem(PRO_STORAGE_KEY);
       if (savedRaw) {
         try {
           const saved = JSON.parse(savedRaw) as ProStatusData;
@@ -77,13 +94,13 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
               if (verifyData?.valid && verifyData?.proStatus?.active) {
                 setProStatus(verifyData.proStatus);
               } else {
-                localStorage.removeItem(PRO_STORAGE_KEY);
+                getProStorage().removeItem(PRO_STORAGE_KEY);
                 setProStatus({ active: false });
               }
             }
           }
         } catch {
-          localStorage.removeItem(PRO_STORAGE_KEY);
+          getProStorage().removeItem(PRO_STORAGE_KEY);
         }
       }
     } catch {
@@ -96,6 +113,68 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     refreshStatus();
   }, [refreshStatus]);
+
+  // Real-time listener for Admin-managed Custom Plans and Plan Display Mode
+  useEffect(() => {
+    const activePlansQuery = query(
+      collection(db, 'custom_plans'),
+      where('active', '==', true)
+    );
+
+    const unsubPlans = onSnapshot(
+      activePlansQuery,
+      (snap) => {
+        const items = snap.docs
+          .map((d) => d.data() as CustomPlanRecord)
+          .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+        setCustomPlans(items);
+        setLoadingCustomPlans(false);
+      },
+      (error) => {
+        setLoadingCustomPlans(false);
+        handleFirestoreError(error, OperationType.LIST, 'custom_plans');
+      }
+    );
+
+    const unsubMode = onSnapshot(
+      doc(db, 'site_settings', 'plans_config'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as PlanConfigSettingRecord;
+          if (
+            data.mode === 'hybrid' ||
+            data.mode === 'custom_only' ||
+            data.mode === 'default_only'
+          ) {
+            setPlanMode(data.mode);
+            return;
+          }
+        }
+        setPlanMode('hybrid');
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.GET, 'site_settings/plans_config');
+      }
+    );
+
+    return () => {
+      unsubPlans();
+      unsubMode();
+    };
+  }, []);
+
+  const plans = useMemo<SubscriptionPlan[]>(() => {
+    const mappedCustom = customPlans.map(customPlanToSubscriptionPlan);
+    if (planMode === 'default_only') {
+      return defaultPlans;
+    }
+    if (planMode === 'custom_only') {
+      return mappedCustom;
+    }
+    // Hybrid mode: show custom plans + default plans (prevent duplicate IDs)
+    const customIds = new Set(mappedCustom.map((p) => p.id));
+    return [...mappedCustom, ...defaultPlans.filter((p) => !customIds.has(p.id))];
+  }, [customPlans, defaultPlans, planMode]);
 
   const openPricing = useCallback((reason?: string) => {
     setUpgradeReason(reason || null);
@@ -110,7 +189,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const activatePro = useCallback((status: ProStatusData) => {
     setProStatus(status);
     try {
-      localStorage.setItem(PRO_STORAGE_KEY, JSON.stringify(status));
+      getProStorage().setItem(PRO_STORAGE_KEY, JSON.stringify(status));
     } catch {
       // Ignore storage quota errors
     }
@@ -119,7 +198,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const clearProSession = useCallback(() => {
     setProStatus({ active: false });
     try {
-      localStorage.removeItem(PRO_STORAGE_KEY);
+      getProStorage().removeItem(PRO_STORAGE_KEY);
     } catch {
       // Ignore
     }
@@ -165,7 +244,10 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         razorpayMode,
         subscriptionsEnabled,
         plans,
+        customPlans,
+        planMode,
         loadingStatus,
+        loadingCustomPlans,
         isPricingOpen,
         upgradeReason,
         openPricing,

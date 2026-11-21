@@ -10,11 +10,12 @@ import {
   CreditCard,
   LogOut,
   UserCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useAuth } from '../contexts/AuthContext';
-import { PlanId } from '../../shared/subscriptionPlans';
+import { PlanId, formatPlanDisplayName } from '../../shared/subscriptionPlans';
 import { triggerRazorpayCheckout } from '../utils/razorpay';
 
 export const PricingModal: React.FC = () => {
@@ -34,21 +35,29 @@ export const PricingModal: React.FC = () => {
   const {
     firebaseUser,
     userProfile,
+    isAdmin,
     needsEmailVerification,
     needsPinRegistration,
     openUserPanel,
+    openAdminPanel,
     recordInitiatedSubscription,
     recordCompletedSubscription,
     markSubscriptionFailed,
   } = useAuth();
 
-  const [selectedPlanId, setSelectedPlanId] = useState<Exclude<PlanId, 'free'>>('pro_yearly');
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('pro_yearly');
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [processing, setProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (plans.length > 0 && !plans.some((p) => p.id === selectedPlanId)) {
+      setSelectedPlanId(plans[0].id);
+    }
+  }, [plans, selectedPlanId]);
 
   useEffect(() => {
     if (userProfile) {
@@ -68,6 +77,7 @@ export const PricingModal: React.FC = () => {
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
 
   const handlePayWithRazorpay = async () => {
+    if (!selectedPlan) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     setProcessing(true);
@@ -96,7 +106,7 @@ export const PricingModal: React.FC = () => {
                 ? verifiedProStatus.referenceId
                 : `ord_${Date.now()}`;
             const fallbackExpiry =
-              Date.now() + (selectedPlan.id === 'pro_yearly' ? 365 : 30) * 24 * 60 * 60 * 1000;
+              Date.now() + (selectedPlan.durationDays || 30) * 24 * 60 * 60 * 1000;
 
             await recordCompletedSubscription({
               subId: initiatedSubId,
@@ -149,7 +159,7 @@ export const PricingModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
           <div className="flex items-center gap-3">
@@ -304,7 +314,7 @@ export const PricingModal: React.FC = () => {
                 <div className="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
                   <div className="text-[10px] text-slate-500 uppercase">Plan</div>
                   <div className="font-semibold text-amber-300">
-                    {proStatus.planId === 'pro_yearly' ? 'Pro Yearly (₹799)' : 'Pro Monthly (₹99)'}
+                    {formatPlanDisplayName(proStatus.planId || 'pro_monthly', plans)}
                   </div>
                 </div>
               </div>
@@ -329,55 +339,103 @@ export const PricingModal: React.FC = () => {
           )}
 
           {/* Plan Selection Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {plans.map((plan) => {
-              const isSelected = selectedPlanId === plan.id;
-              return (
+          {plans.length === 0 ? (
+            <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 text-center space-y-3">
+              <p className="text-xs text-slate-300">
+                {pickText(lang, {
+                  en: 'Custom Plans Only mode is active, and no active custom plan is published yet.',
+                  hi: 'कस्टम प्लान मोड चालू है, लेकिन अभी कोई सक्रिय कस्टम प्लान प्रकाशित नहीं हुआ है।',
+                  bn: 'Custom Plans Only মোড চালু আছে, কিন্তু এখনো কোনো অ্যাক্টিভ কাস্টম প্ল্যান তৈরি হয়নি।',
+                })}
+              </p>
+              {isAdmin && (
                 <button
-                  key={plan.id}
                   type="button"
-                  onClick={() => setSelectedPlanId(plan.id)}
-                  className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between gap-3 cursor-pointer ${
-                    isSelected
-                      ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
-                      : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
-                  }`}
+                  onClick={() => {
+                    closePricing();
+                    openAdminPanel();
+                  }}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-white">{plan.name[lang]}</div>
-                      <div className="flex items-baseline gap-1 mt-1">
-                        <span className="text-2xl font-black text-amber-400">₹{plan.priceInr}</span>
-                        <span className="text-xs text-slate-400">{plan.intervalLabel[lang]}</span>
-                      </div>
-                    </div>
-                    {plan.badge && (
-                      <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md">
-                        {plan.badge[lang]}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>
-                      {plan.id === 'pro_yearly'
-                        ? pickText(lang, {
-                            en: '365 Days · Best value for shops & studios',
-                            hi: '365 दिन · दुकानों और स्टूडियो के लिए सर्वश्रेष्ठ',
-                            bn: '৩৬৫ দিন · দোকান ও ডিজাইনারদের জন্য সেরা সাশ্রয়',
-                          })
-                        : pickText(lang, {
-                            en: '30 Days · Full Pro export access',
-                            hi: '30 दिन · सभी प्रो एक्सपोर्ट सुविधाएँ',
-                            bn: '৩০ দিন · সব প্রো এক্সপোর্ট সুবিধা',
-                          })}
-                    </span>
-                  </div>
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Add Custom Plan in Admin Panel</span>
                 </button>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          ) : (
+            <div
+              className={`grid gap-3 ${
+                plans.length === 1
+                  ? 'grid-cols-1'
+                  : plans.length >= 3
+                  ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                  : 'grid-cols-1 sm:grid-cols-2'
+              }`}
+            >
+              {plans.map((plan) => {
+                const isSelected = selectedPlan?.id === plan.id;
+                return (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    onClick={() => setSelectedPlanId(plan.id)}
+                    className={`p-4 rounded-2xl border text-left transition-all relative flex flex-col justify-between gap-3 cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-500/15 border-amber-400 shadow-lg shadow-amber-500/10'
+                        : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-white">{plan.name[lang]}</div>
+                        <div className="flex items-baseline gap-1 mt-1">
+                          <span className="text-2xl font-black text-amber-400">
+                            ₹{plan.priceInr}
+                          </span>
+                          <span className="text-xs text-slate-400">{plan.intervalLabel[lang]}</span>
+                        </div>
+                      </div>
+                      {plan.badge && (
+                        <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md shrink-0">
+                          {plan.badge[lang]}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>
+                          {plan.subtitle
+                            ? plan.subtitle
+                            : plan.id === 'pro_yearly'
+                            ? pickText(lang, {
+                                en: '365 Days · Best value for shops & studios',
+                                hi: '365 दिन · दुकानों और स्टूडियो के लिए सर्वश्रेष्ठ',
+                                bn: '৩৬৫ দিন · দোকান ও ডিজাইনারদের জন্য সেরা সাশ্রয়',
+                              })
+                            : pickText(lang, {
+                                en: `${plan.durationDays} Days · Full Pro export access`,
+                                hi: `${plan.durationDays} दिन · सभी प्रो एक्सपोर्ट सुविधाएँ`,
+                                bn: `${plan.durationDays} দিন · সব প্রো এক্সপোর্ট সুবিধা`,
+                              })}
+                        </span>
+                      </div>
+                      {plan.features?.slice(0, 3).map((feat, idx) => (
+                        <div
+                          key={idx}
+                          className="text-[11px] text-slate-400 flex items-center gap-1.5"
+                        >
+                          <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <span>{feat}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* What's Included in Free vs Pro */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -452,7 +510,7 @@ export const PricingModal: React.FC = () => {
           </div>
 
           {/* Optional Billing Contact Info */}
-          {!isPro && (
+          {!isPro && selectedPlan && (
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-300">
                 {pickText(lang, {
@@ -484,10 +542,27 @@ export const PricingModal: React.FC = () => {
                   type="tel"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="+91 Phone"
+                  placeholder={pickText(lang, {
+                    en: '10-digit Mobile (+91)',
+                    hi: '10 अंकों का मोबाइल नंबर',
+                    bn: '১০ সংখ্যার মোবাইল নম্বর',
+                  })}
                   className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
                 />
               </div>
+              <p className="text-[11px] text-slate-400">
+                {razorpayMode === 'test'
+                  ? pickText(lang, {
+                      en: 'Test Mode: Enter your 10-digit mobile, then inside Razorpay use Test UPI (success@razorpay) or Test Card.',
+                      hi: 'टेस्ट मोड: 10 अंकों का नंबर डालें और Razorpay में Test UPI (success@razorpay) या टेस्ट कार्ड चुनें।',
+                      bn: 'Test Mode চালু আছে: ১০ সংখ্যার মোবাইল দিন, এরপর Razorpay পেজে Test UPI (success@razorpay) বা টেস্ট কার্ড ব্যবহার করুন।',
+                    })
+                  : pickText(lang, {
+                      en: 'Tip: Enter your 10-digit mobile number above so UPI, Cards & NetBanking open directly inside Razorpay.',
+                      hi: 'टिप: ऊपर 10 अंकों का मोबाइल नंबर भरें ताकि Razorpay में UPI, कार्ड और नेटबैंकिंग सीधे खुलें।',
+                      bn: 'টিপস: উপরে ১০ সংখ্যার মোবাইল নম্বর দিলে Razorpay-তে UPI, Card ও NetBanking সহজে সিলেক্ট করা যাবে।',
+                    })}
+              </p>
             </div>
           )}
 
@@ -530,7 +605,7 @@ export const PricingModal: React.FC = () => {
             <button
               type="button"
               onClick={handlePayWithRazorpay}
-              disabled={processing || !razorpayConfigured}
+              disabled={processing || !razorpayConfigured || !selectedPlan}
               className="px-5 py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {processing ? (
@@ -544,6 +619,8 @@ export const PricingModal: React.FC = () => {
                     })}
                   </span>
                 </>
+              ) : !selectedPlan ? (
+                <span>No Plan Available</span>
               ) : (
                 <>
                   <CreditCard className="w-4 h-4" />

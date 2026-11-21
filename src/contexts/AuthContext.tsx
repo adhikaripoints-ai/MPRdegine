@@ -48,7 +48,7 @@ export interface UserProfileDoc {
   role: 'user' | 'admin';
   status: AccountStatus;
   banReason: string;
-  plan: 'free' | 'pro_monthly' | 'pro_yearly';
+  plan: string;
   planExpiresAt: number;
   activeSubId: string;
   lastActivity: string;
@@ -61,7 +61,7 @@ export interface SubscriptionHistoryDoc {
   userId: string;
   userEmail: string;
   userName: string;
-  planId: 'pro_monthly' | 'pro_yearly';
+  planId: string;
   amountInr: number;
   status: 'initiated' | 'active' | 'failed' | 'cancelled' | 'revoked';
   razorpayPaymentId: string;
@@ -77,7 +77,7 @@ export interface WalletTransactionDoc {
   userId: string;
   userEmail: string;
   userName: string;
-  planId: 'pro_monthly' | 'pro_yearly' | 'wallet_adjustment';
+  planId: string;
   type: 'credit' | 'debit';
   amountInr: number;
   razorpayPaymentId: string;
@@ -617,7 +617,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           updatedAt: serverTimestamp(),
         });
         await updateDoc(doc(db, 'users', firebaseUser.uid), {
-          lastActivity: `Initiated ${plan.id} checkout`,
+          lastActivity: `Initiated ${plan.name.en} checkout`.slice(0, 120),
           updatedAt: serverTimestamp(),
         });
         return subId;
@@ -694,7 +694,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         plan: plan.id,
         planExpiresAt: expiresAt,
         activeSubId: finalSubId,
-        lastActivity: `Subscribed to ${plan.id}`,
+        lastActivity: `Subscribed to ${plan.name.en}`.slice(0, 120),
         updatedAt: serverTimestamp(),
       });
 

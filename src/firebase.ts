@@ -1,5 +1,12 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import {
+  getAuth,
+  initializeAuth,
+  browserSessionPersistence,
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
+  type Auth,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
@@ -9,12 +16,62 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+function detectIsolatedTestTab(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('test_user') === '1') {
+    try {
+      sessionStorage.setItem('bharat_isolated_tab_v1', '1');
+    } catch {
+      // Ignore storage restrictions
+    }
+    return true;
+  }
+  if (params.get('test_user') === '0') {
+    try {
+      sessionStorage.removeItem('bharat_isolated_tab_v1');
+      sessionStorage.removeItem('bharat_isolated_tab_id_v1');
+    } catch {
+      // Ignore
+    }
+    return false;
+  }
+  try {
+    return sessionStorage.getItem('bharat_isolated_tab_v1') === '1';
+  } catch {
+    return false;
+  }
+}
 
-function createFirestoreInstance(): Firestore {
+export const IS_ISOLATED_TEST_TAB = detectIsolatedTestTab();
+
+function getOrCreateFirebaseApp(): FirebaseApp {
+  if (IS_ISOLATED_TEST_TAB) {
+    let tabAppName = 'bharat-isolated-test';
+    try {
+      let savedId = sessionStorage.getItem('bharat_isolated_tab_id_v1');
+      if (!savedId) {
+        savedId = `bharat_test_${Math.random().toString(36).slice(2, 9)}`;
+        sessionStorage.setItem('bharat_isolated_tab_id_v1', savedId);
+      }
+      tabAppName = savedId;
+    } catch {
+      // Fallback to default isolated name
+    }
+    const existing = getApps().find((a) => a.name === tabAppName);
+    return existing || initializeApp(firebaseConfig, tabAppName);
+  }
+  return getApps().some((a) => a.name === '[DEFAULT]')
+    ? getApp()
+    : initializeApp(firebaseConfig);
+}
+
+const app = getOrCreateFirebaseApp();
+
+function createFirestoreInstance(firebaseApp: FirebaseApp): Firestore {
   try {
     return initializeFirestore(
-      app,
+      firebaseApp,
       {
         experimentalForceLongPolling: true,
         experimentalLongPollingOptions: { timeoutSeconds: 20 },
@@ -23,12 +80,26 @@ function createFirestoreInstance(): Firestore {
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    return getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
   }
 }
 
-export const db = createFirestoreInstance();
-export const auth = getAuth(app);
+function createAuthInstance(firebaseApp: FirebaseApp): Auth {
+  if (IS_ISOLATED_TEST_TAB) {
+    try {
+      return initializeAuth(firebaseApp, {
+        persistence: browserSessionPersistence,
+        popupRedirectResolver: browserPopupRedirectResolver,
+      });
+    } catch {
+      return getAuth(firebaseApp);
+    }
+  }
+  return getAuth(firebaseApp);
+}
+
+export const db = createFirestoreInstance(app);
+export const auth = createAuthInstance(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 

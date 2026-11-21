@@ -106,16 +106,29 @@ export async function triggerRazorpayCheckout({
     return;
   }
 
+  const cleanName = customerName.trim();
+  const cleanEmail = customerEmail.trim();
+  const rawDigits = customerPhone.replace(/\D/g, '');
+  const cleanContact =
+    rawDigits.length === 10
+      ? `+91${rawDigits}`
+      : rawDigits.length >= 11 && rawDigits.length <= 13
+      ? `+${rawDigits}`
+      : customerPhone.trim();
+
+  const prefill: Record<string, string> = {};
+  if (cleanName) prefill.name = cleanName;
+  if (cleanEmail) prefill.email = cleanEmail;
+  if (cleanContact) prefill.contact = cleanContact;
+
   const options: Record<string, unknown> = {
     key: resolvedKeyId,
     name: 'Bharat Design',
     description: `${plan.name.en} — Pro Membership`,
-    amount: data.amount ?? plan.amountPaise,
-    currency: data.currency || 'INR',
-    prefill: {
-      name: customerName.trim() || undefined,
-      email: customerEmail.trim() || undefined,
-      contact: customerPhone.trim() || undefined,
+    prefill,
+    retry: {
+      enabled: true,
+      max_count: 3,
     },
     theme: {
       color: '#f59e0b',
@@ -136,9 +149,9 @@ export async function triggerRazorpayCheckout({
             razorpay_order_id: paymentResponse.razorpay_order_id,
             razorpay_subscription_id: paymentResponse.razorpay_subscription_id,
             razorpay_signature: paymentResponse.razorpay_signature,
-            customerName: customerName.trim(),
-            customerEmail: customerEmail.trim(),
-            customerPhone: customerPhone.trim(),
+            customerName: cleanName,
+            customerEmail: cleanEmail,
+            customerPhone: cleanContact,
           }),
         });
 
@@ -160,8 +173,12 @@ export async function triggerRazorpayCheckout({
 
   if (data.checkoutType === 'subscription' && data.subscriptionId) {
     options.subscription_id = data.subscriptionId;
-  } else if (data.orderId) {
-    options.order_id = data.orderId;
+  } else {
+    options.amount = data.amount ?? plan.amountPaise;
+    options.currency = data.currency || 'INR';
+    if (data.orderId) {
+      options.order_id = data.orderId;
+    }
   }
 
   const rzp = new window.Razorpay(options);

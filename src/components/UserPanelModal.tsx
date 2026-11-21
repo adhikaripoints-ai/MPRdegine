@@ -13,11 +13,13 @@ import {
   KeyRound,
   ShieldAlert,
   Clock,
+  ExternalLink,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { validateStrongPin } from '../firebase';
+import { validateStrongPin, IS_ISOLATED_TEST_TAB } from '../firebase';
+import { formatPlanDisplayName } from '../../shared/subscriptionPlans';
 
 export const UserPanelModal: React.FC = () => {
   const { lang } = useLanguage();
@@ -40,7 +42,7 @@ export const UserPanelModal: React.FC = () => {
     updateSecurityPin,
     logoutUser,
   } = useAuth();
-  const { isPro, openPricing } = useSubscription();
+  const { isPro, plans, openPricing } = useSubscription();
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('register');
   const [name, setName] = useState('');
@@ -239,6 +241,18 @@ export const UserPanelModal: React.FC = () => {
 
         {/* Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+          {IS_ISOLATED_TEST_TAB && (
+            <div className="p-3 rounded-xl bg-sky-500/15 border border-sky-500/40 text-xs text-sky-200 flex items-center justify-between gap-2">
+              <span>
+                {pickText(lang, {
+                  en: 'Isolated Test Tab: Logging in here will NOT log out your Admin tab.',
+                  hi: 'आइसोलेटेड टेस्ट टैब: यहाँ लॉगिन करने से आपका एडमिन टैब लॉग-आउट नहीं होगा।',
+                  bn: 'আইসোলেটেড টেস্ট ট্যাব: এখানে নতুন ইউজার লগইন করলেও আপনার মূল অ্যাডমিন ট্যাব লগ-আউট হবে না।',
+                })}
+              </span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
@@ -585,26 +599,46 @@ export const UserPanelModal: React.FC = () => {
           {firebaseUser && userProfile && !needsPinRegistration && (
             <div className="space-y-4">
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeUserPanel();
-                    openAdminPanel();
-                  }}
-                  className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-rose-500/20 to-amber-500/20 border border-rose-500/50 hover:border-rose-400 flex items-center justify-between text-xs font-bold text-white transition-all cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4 text-rose-400" />
-                    <span>
-                      {pickText(lang, {
-                        en: 'Open Admin Control Panel & Wallet',
-                        hi: 'एडमिन कंट्रोल पैनल और वॉलेट खोलें',
-                        bn: 'অ্যাডমিন কন্ট্রোল প্যানেল ও ওয়ালেট খুলুন',
-                      })}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeUserPanel();
+                      openAdminPanel();
+                    }}
+                    className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-rose-500/20 to-amber-500/20 border border-rose-500/50 hover:border-rose-400 flex items-center justify-between text-xs font-bold text-white transition-all cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShieldAlert className="w-4 h-4 text-rose-400" />
+                      <span>
+                        {pickText(lang, {
+                          en: 'Open Admin Control Panel & Wallet',
+                          hi: 'एडमिन कंट्रोल पैनल और वॉलेट खोलें',
+                          bn: 'অ্যাডমিন কন্ট্রোল প্যানেল ও ওয়ালেট খুলুন',
+                        })}
+                      </span>
                     </span>
-                  </span>
-                  <span className="text-amber-300">→</span>
-                </button>
+                    <span className="text-amber-300">→</span>
+                  </button>
+
+                  {!IS_ISOLATED_TEST_TAB && (
+                    <a
+                      href="?test_user=1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full p-2.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 flex items-center justify-between text-[11px] font-semibold text-sky-200 transition-colors"
+                    >
+                      <span>
+                        {pickText(lang, {
+                          en: 'Test another user in a separate isolated tab (keeps Admin signed in)',
+                          hi: 'एडमिन लॉगिन रखे बिना अलग टैब में नया यूज़र टेस्ट करें',
+                          bn: 'অ্যাডমিন লগইন রেখেই আলাদা ট্যাবে অন্য ইউজার টেস্ট করুন',
+                        })}
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    </a>
+                  )}
+                </div>
               )}
 
               {/* Profile Card */}
@@ -626,7 +660,7 @@ export const UserPanelModal: React.FC = () => {
                         : 'bg-slate-900 border-slate-700 text-slate-300'
                     }`}
                   >
-                    {isPro ? 'PRO MEMBER' : 'FREE PLAN'}
+                    {isPro ? formatPlanDisplayName(userProfile.plan, plans).toUpperCase() : 'FREE PLAN'}
                   </span>
                 </div>
 
@@ -719,8 +753,7 @@ export const UserPanelModal: React.FC = () => {
                       >
                         <div>
                           <div className="font-bold text-white">
-                            {sub.planId === 'pro_yearly' ? 'Pro Yearly' : 'Pro Monthly'} · ₹
-                            {sub.amountInr}
+                            {formatPlanDisplayName(sub.planId, plans)} · ₹{sub.amountInr}
                           </div>
                           <div className="text-[10px] text-slate-500 font-mono">
                             {sub.razorpayPaymentId || sub.subId}

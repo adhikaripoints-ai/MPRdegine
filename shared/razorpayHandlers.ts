@@ -1,4 +1,5 @@
-import { SUBSCRIPTION_PLANS, getPlanById } from './subscriptionPlans';
+import { SUBSCRIPTION_PLANS, SubscriptionPlan, getPlanById } from './subscriptionPlans';
+import { fetchCustomPlanFromFirestore } from './customPlanServer';
 import {
   basicAuthHeader,
   hmacSha256Hex,
@@ -17,6 +18,13 @@ export interface RazorpayEnvConfig {
 export interface HandlerResult {
   status: number;
   body: Record<string, unknown>;
+}
+
+async function resolveAuthoritativePlan(planId: string): Promise<SubscriptionPlan | undefined> {
+  if (!planId) return undefined;
+  const customPlan = await fetchCustomPlanFromFirestore(planId);
+  if (customPlan) return customPlan;
+  return getPlanById(planId);
 }
 
 export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
@@ -65,15 +73,15 @@ export async function handleCreateCheckout(
     };
   }
 
-  const planId = typeof rawBody.planId === 'string' ? rawBody.planId : '';
-  const plan = getPlanById(planId);
+  const planId = typeof rawBody.planId === 'string' ? rawBody.planId.trim() : '';
+  const plan = await resolveAuthoritativePlan(planId);
   if (!plan) {
     return {
       status: 400,
       body: {
         success: false,
         code: 'INVALID_PLAN',
-        error: 'Please select a valid Pro Monthly or Pro Yearly plan.',
+        error: 'Selected subscription plan is invalid or currently paused.',
       },
     };
   }
@@ -85,15 +93,18 @@ export async function handleCreateCheckout(
   const customerPhone =
     typeof rawBody.customerPhone === 'string' ? rawBody.customerPhone.trim().slice(0, 20) : '';
 
-  const razorpayPlanId =
-    plan.id === 'pro_monthly'
-      ? env.RAZORPAY_PLAN_ID_MONTHLY?.trim()
-      : env.RAZORPAY_PLAN_ID_YEARLY?.trim();
+  const razorpayPlanId = plan.isCustom
+    ? plan.razorpayPlanId?.trim() || ''
+    : plan.id === 'pro_monthly'
+    ? env.RAZORPAY_PLAN_ID_MONTHLY?.trim() || ''
+    : plan.id === 'pro_yearly'
+    ? env.RAZORPAY_PLAN_ID_YEARLY?.trim() || ''
+    : '';
 
   const authHeader = basicAuthHeader(keyId, keySecret);
 
   try {
-    // Use Razorpay Subscriptions API when Plan IDs are configured, otherwise Orders API
+    // Use Razorpay Subscriptions API when a Razorpay Plan ID is configured, otherwise Orders API
     if (razorpayPlanId) {
       const subRes = await fetch('https://api.razorpay.com/v1/subscriptions', {
         method: 'POST',
@@ -109,6 +120,7 @@ export async function handleCreateCheckout(
           notes: {
             app: 'Bharat Design',
             planId: plan.id,
+            planName: plan.name.en,
             customerName,
             customerEmail,
           },
@@ -143,7 +155,8 @@ export async function handleCreateCheckout(
       };
     }
 
-    // Standard Razorpay Orders API (works immediately with just Key ID + Key Secret)
+    // Standard Razorpay Orders API (supports any custom plan amount & validity immediately)
+    const receiptSlug = plan.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'plan';
     const orderRes = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       headers: {
@@ -153,10 +166,11 @@ export async function handleCreateCheckout(
       body: JSON.stringify({
         amount: plan.amountPaise,
         currency: 'INR',
-        receipt: `bd_${plan.id}_${Date.now()}`,
+        receipt: `bd_${receiptSlug}_${Date.now()}`.slice(0, 40),
         notes: {
           app: 'Bharat Design',
           planId: plan.id,
+          planName: plan.name.en,
           durationDays: String(plan.durationDays),
           customerName,
           customerEmail,
@@ -289,8 +303,8 @@ export async function handleVerifyPayment(
     };
   }
 
-  const planIdInput = typeof rawBody.planId === 'string' ? rawBody.planId : 'pro_monthly';
-  const plan = getPlanById(planIdInput) || SUBSCRIPTION_PLANS[0];
+  const planIdInput = typeof rawBody.planId === 'string' ? rawBody.planId.trim() : 'pro_monthly';
+  const plan = (await resolveAuthoritativePlan(planIdInput)) || SUBSCRIPTION_PLANS[0];
 
   const issuedAt = Date.now();
   const expiresAt = issuedAt + plan.durationDays * 24 * 60 * 60 * 1000;
