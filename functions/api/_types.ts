@@ -4,6 +4,7 @@ export interface CloudflareEnv {
   HF_TOKEN?: string;
   HUGGINGFACE_API_KEY?: string;
   RAZORPAY_KEY_ID?: string;
+  VITE_RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_PLAN_ID_MONTHLY?: string;
   RAZORPAY_PLAN_ID_YEARLY?: string;

@@ -32,6 +32,8 @@ interface SubscriptionContextValue {
   isPro: boolean;
   proStatus: ProStatusData;
   razorpayConfigured: boolean;
+  hasRazorpayKeyId: boolean;
+  hasRazorpayKeySecret: boolean;
   razorpayMode: 'live' | 'test' | 'unconfigured';
   subscriptionsEnabled: boolean;
   plans: SubscriptionPlan[];
@@ -54,6 +56,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { userProfile } = useAuth();
   const [proStatus, setProStatus] = useState<ProStatusData>({ active: false });
   const [razorpayConfigured, setRazorpayConfigured] = useState(false);
+  const [hasRazorpayKeyId, setHasRazorpayKeyId] = useState(false);
+  const [hasRazorpayKeySecret, setHasRazorpayKeySecret] = useState(false);
   const [razorpayMode, setRazorpayMode] = useState<'live' | 'test' | 'unconfigured'>('unconfigured');
   const [subscriptionsEnabled, setSubscriptionsEnabled] = useState(false);
   const [defaultPlans, setDefaultPlans] = useState<SubscriptionPlan[]>(SUBSCRIPTION_PLANS);
@@ -71,6 +75,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (res.ok) {
         const data = await res.json();
         setRazorpayConfigured(Boolean(data.configured));
+        setHasRazorpayKeyId(Boolean(data.hasKeyId));
+        setHasRazorpayKeySecret(Boolean(data.hasKeySecret));
         setRazorpayMode(data.mode || 'unconfigured');
         setSubscriptionsEnabled(Boolean(data.subscriptionsEnabled));
         if (Array.isArray(data.plans) && data.plans.length > 0) {
@@ -241,6 +247,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         isPro,
         proStatus: effectiveProStatus,
         razorpayConfigured,
+        hasRazorpayKeyId,
+        hasRazorpayKeySecret,
         razorpayMode,
         subscriptionsEnabled,
         plans,

@@ -29,6 +29,8 @@ export const PricingModal: React.FC = () => {
     isPro,
     proStatus,
     razorpayConfigured,
+    hasRazorpayKeyId,
+    hasRazorpayKeySecret,
     razorpayMode,
     plans,
     isPricingOpen,
@@ -101,17 +103,23 @@ export const PricingModal: React.FC = () => {
     if (!razorpayConfigured) {
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
       const isCloudflare = host.includes('pages.dev');
+      const missingList = [
+        !hasRazorpayKeyId ? 'RAZORPAY_KEY_ID' : null,
+        !hasRazorpayKeySecret ? 'RAZORPAY_KEY_SECRET' : null,
+      ]
+        .filter(Boolean)
+        .join(' & ');
       setErrorMsg(
         isCloudflare
           ? pickText(lang, {
-              en: 'Razorpay API keys are not active on this Cloudflare deployment yet. Go to Cloudflare Pages -> Settings -> Variables and Secrets, verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are saved for BOTH Production and Preview, then Retry Deployment.',
-              hi: 'इस Cloudflare साइट पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages -> Settings -> Variables and Secrets में Production व Preview दोनों में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET सेव करके Redeploy करें।',
-              bn: 'এই Cloudflare সাইটে এখনো Razorpay Key চালু হয়নি। Cloudflare Pages -> Settings -> Variables and Secrets-এ Production ও Preview দুই জায়গাতেই RAZORPAY_KEY_ID ও RAZORPAY_KEY_SECRET সেভ করে Retry Deployment করুন।',
+              en: `Missing on Cloudflare server: ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}. Ensure they are saved under Settings -> Variables and Secrets (Production + Preview) and redeploy after removing wrangler.toml.`,
+              hi: `Cloudflare सर्वर पर ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} नहीं मिला। Settings -> Variables and Secrets (Production + Preview) में सेव करके Retry Deployment करें।`,
+              bn: `Cloudflare সার্ভারে এই key-টি পাওয়া যায়নি: ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}। Cloudflare Pages -> Settings -> Variables and Secrets (Production এবং Preview)-এ সেভ করে আবার Deploy/Retry করুন।`,
             })
           : pickText(lang, {
-              en: 'Razorpay keys (RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET) are not configured in this AI Studio server preview. Open your Cloudflare Pages URL (mprdegine.pages.dev) for live payments, or add RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in AI Studio Secrets.',
-              hi: 'इस AI Studio प्रीव्यू सर्वर पर Razorpay कुंजियाँ (RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET) सेट नहीं हैं। लाइव भुगतान के लिए अपनी Cloudflare साइट खोलें या AI Studio Secrets में कुंजियाँ जोड़ें।',
-              bn: 'এই AI Studio প্রিভিউ সার্ভারে RAZORPAY_KEY_ID ও RAZORPAY_KEY_SECRET সেট করা নেই। লাইভ পেমেন্ট টেস্ট করতে আপনার Cloudflare সাইট (mprdegine.pages.dev) ব্যবহার করুন অথবা AI Studio Secrets-এ Razorpay Key যোগ করুন।',
+              en: `Missing on this server (${host}): ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}. Test on your Cloudflare site (mprdegine.pages.dev) or add the keys in server Secrets.`,
+              hi: `इस सर्वर पर ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} सेट नहीं हैं। लाइव भुगतान के लिए अपनी Cloudflare साइट खोलें या Secrets में कुंजियाँ जोड़ें।`,
+              bn: `এই প্রিভিউ সার্ভারে ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} সেট করা নেই। লাইভ পেমেন্টের জন্য আপনার Cloudflare সাইট (mprdegine.pages.dev) ব্যবহার করুন অথবা Secrets-এ Key যোগ করুন।`,
             })
       );
       bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -663,13 +671,23 @@ export const PricingModal: React.FC = () => {
             <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>
-                  {pickText(lang, {
-                    en: 'Razorpay API keys are not active on this server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Cloudflare Pages (Production & Preview) or AI Studio Secrets, then redeploy.',
-                    hi: 'इस सर्वर पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages (Production और Preview) या AI Studio Secrets में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET जोड़कर Redeploy करें।',
-                    bn: 'এই সার্ভারে এখনো Razorpay Key চালু নেই। Cloudflare Pages-এর Variables and Secrets (Production এবং Preview) অথবা AI Studio Secrets-এ RAZORPAY_KEY_ID এবং RAZORPAY_KEY_SECRET সেভ করে Retry deployment করুন।',
-                  })}
-                </span>
+                <div className="space-y-1">
+                  <div>
+                    {pickText(lang, {
+                      en: 'Razorpay API keys are not active on this server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Cloudflare Pages (Production & Preview) or AI Studio Secrets, then redeploy.',
+                      hi: 'इस सर्वर पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages (Production और Preview) या AI Studio Secrets में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET जोड़कर Redeploy करें।',
+                      bn: 'এই সার্ভারে এখনো Razorpay Key চালু নেই। Cloudflare Pages-এর Variables and Secrets (Production এবং Preview) অথবা AI Studio Secrets-এ RAZORPAY_KEY_ID এবং RAZORPAY_KEY_SECRET সেভ করে Retry deployment করুন।',
+                    })}
+                  </div>
+                  <div className="flex items-center gap-3 font-mono text-[10px]">
+                    <span className={hasRazorpayKeyId ? 'text-emerald-300' : 'text-rose-300'}>
+                      RAZORPAY_KEY_ID: {hasRazorpayKeyId ? 'Detected ✓' : 'Missing ✗'}
+                    </span>
+                    <span className={hasRazorpayKeySecret ? 'text-emerald-300' : 'text-rose-300'}>
+                      RAZORPAY_KEY_SECRET: {hasRazorpayKeySecret ? 'Detected ✓' : 'Missing ✗'}
+                    </span>
+                  </div>
+                </div>
               </div>
               <button
                 type="button"

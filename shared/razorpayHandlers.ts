@@ -10,6 +10,7 @@ import {
 
 export interface RazorpayEnvConfig {
   RAZORPAY_KEY_ID?: string;
+  VITE_RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_PLAN_ID_MONTHLY?: string;
   RAZORPAY_PLAN_ID_YEARLY?: string;
@@ -28,9 +29,11 @@ async function resolveAuthoritativePlan(planId: string): Promise<SubscriptionPla
 }
 
 export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
-  const keyId = env.RAZORPAY_KEY_ID?.trim() || '';
-  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
-  const configured = Boolean(keyId.length > 5 && keySecret.length > 5);
+  const keyId = (env.RAZORPAY_KEY_ID || env.VITE_RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
+  const hasKeyId = keyId.length > 5;
+  const hasKeySecret = keySecret.length > 5;
+  const configured = Boolean(hasKeyId && hasKeySecret);
   const mode = !configured
     ? 'unconfigured'
     : keyId.startsWith('rzp_live_')
@@ -46,6 +49,8 @@ export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
     body: {
       success: true,
       configured,
+      hasKeyId,
+      hasKeySecret,
       mode,
       keyId: configured ? keyId : null,
       subscriptionsEnabled,
@@ -58,8 +63,8 @@ export async function handleCreateCheckout(
   rawBody: Record<string, unknown>,
   env: RazorpayEnvConfig
 ): Promise<HandlerResult> {
-  const keyId = env.RAZORPAY_KEY_ID?.trim() || '';
-  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
+  const keyId = (env.RAZORPAY_KEY_ID || env.VITE_RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
 
   if (!keyId || !keySecret) {
     return {
