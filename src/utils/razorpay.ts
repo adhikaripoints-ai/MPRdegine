@@ -140,9 +140,10 @@ export async function triggerRazorpayCheckout({
     name: 'Bharat Design',
     description: `${plan.name.en} — Pro Membership`,
     prefill,
+    timeout: 900, // Keep checkout modal active for up to 15 minutes
     retry: {
       enabled: true,
-      max_count: 3,
+      max_count: 5,
     },
     theme: {
       color: '#f59e0b',
