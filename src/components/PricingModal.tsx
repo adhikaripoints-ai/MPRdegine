@@ -16,10 +16,12 @@ import {
   Wallet,
   ArrowRight,
   RefreshCw,
+  Lock,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useAuth } from '../contexts/AuthContext';
+import { auth } from '../firebase';
 import { PlanId, formatPlanDisplayName } from '../../shared/subscriptionPlans';
 import { RazorpayPreferredMethod, triggerRazorpayCheckout } from '../utils/razorpay';
 
@@ -111,6 +113,19 @@ export const PricingModal: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
 
+    const activeUser = auth.currentUser || firebaseUser;
+    if (!isVerifiedActiveAccount || !activeUser) {
+      setErrorMsg(
+        pickText(lang, {
+          en: 'Login is strictly required before payment. Please sign in or register with a verified account first.',
+          hi: 'भुगतान से पहले लॉगिन अनिवार्य है। कृपया पहले अपने सत्यापित अकाउंट से साइन इन करें।',
+          bn: 'পেমেন্ট করার আগে লগইন করা বাধ্যতামূলক। অনুগ্রহ করে প্রথমে আপনার ভেরিফায়েড অ্যাকাউন্ট দিয়ে লগইন বা রেজিস্টার করুন।',
+        })
+      );
+      bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (!razorpayConfigured || razorpayAuthStatus === 'invalid') {
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
       const isCloudflare = host.includes('pages.dev');
@@ -150,14 +165,28 @@ export const PricingModal: React.FC = () => {
 
     setProcessing(true);
 
-    let initiatedSubId: string | null = null;
-    if (isVerifiedActiveAccount) {
-      initiatedSubId = await recordInitiatedSubscription(selectedPlan);
+    let firebaseIdToken = '';
+    try {
+      firebaseIdToken = await activeUser.getIdToken();
+    } catch {
+      setErrorMsg(
+        pickText(lang, {
+          en: 'Your login session expired. Please sign in again before payment.',
+          hi: 'आपका लॉगिन सत्र समाप्त हो गया है। कृपया भुगतान से पहले फिर से साइन इन करें।',
+          bn: 'আপনার লগইন সেশন শেষ হয়ে গেছে। পেমেন্টের আগে অনুগ্রহ করে আবার লগইন করুন।',
+        })
+      );
+      setProcessing(false);
+      bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
+
+    const initiatedSubId = await recordInitiatedSubscription(selectedPlan);
 
     try {
       await triggerRazorpayCheckout({
         plan: selectedPlan,
+        firebaseIdToken,
         customerName: customerName || userProfile?.displayName || '',
         customerEmail: customerEmail || userProfile?.email || '',
         customerPhone,
@@ -321,28 +350,28 @@ export const PricingModal: React.FC = () => {
           )}
 
           {!isVerifiedActiveAccount && (
-            <div className="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="flex items-start gap-2.5 text-sky-100">
-                <UserCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-bold">
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-start gap-2.5 text-amber-100">
+                <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-extrabold text-amber-200">
                     {needsEmailVerification || needsPinRegistration
                       ? pickText(lang, {
-                          en: 'Complete Email Verification & PIN Setup',
-                          hi: 'ईमेल वेरिफिकेशन और PIN सेटअप पूरा करें',
-                          bn: 'ইমেইল ভেরিফিকেশন ও PIN সেটআপ সম্পূর্ণ করুন',
+                          en: 'Account Verification & PIN Required Before Payment',
+                          hi: 'भुगतान से पहले ईमेल वेरिफिकेशन और PIN सेटअप अनिवार्य है',
+                          bn: 'পেমেন্ট করার আগে ইমেইল ভেরিফিকেশন ও PIN সেটআপ বাধ্যতামূলক',
                         })
                       : pickText(lang, {
-                          en: 'Link Subscription to Verified User Account',
-                          hi: 'सत्यापित यूज़र अकाउंट से जोड़ें',
-                          bn: 'আপনার ভেরিফায়েড অ্যাকাউন্টে সাবস্ক্রিপশন সেভ রাখুন',
+                          en: 'Login Required Before Payment',
+                          hi: 'भुगतान से पहले लॉगिन अनिवार्य है',
+                          bn: 'পেমেন্ট করার আগে লগইন করা বাধ্যতামূলক',
                         })}
                   </div>
-                  <div className="text-[11px] text-sky-200/80">
+                  <div className="text-[11px] text-amber-100/85">
                     {pickText(lang, {
-                      en: 'Sign in with verified email + PIN to sync Pro across devices and save receipt history.',
-                      hi: 'सभी डिवाइस पर Pro सिंक और इतिहास सुरक्षित रखने के लिए साइन इन करें।',
-                      bn: 'রসিদ, হিস্ট্রি ও সব ডিভাইসে Pro অ্যাক্সেস পেতে আগে সাইন ইন/রেজিস্টার করুন।',
+                      en: 'Every payment must be linked to a verified Bharat Design account so your Pro plan and receipt are safely stored.',
+                      hi: 'आपका Pro प्लान और भुगतान रसीद सुरक्षित रखने के लिए पहले साइन इन या रजिस्टर करना आवश्यक है।',
+                      bn: 'আপনার Pro সাবস্ক্রিপশন ও পেমেন্ট রসিদ অ্যাকাউন্টে নিরাপদে সেভ রাখতে পেমেন্টের আগে অবশ্যই লগইন বা রেজিস্টার করুন।',
                     })}
                   </div>
                 </div>
@@ -353,13 +382,22 @@ export const PricingModal: React.FC = () => {
                   closePricing();
                   openUserPanel();
                 }}
-                className="px-3.5 py-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs rounded-xl whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-center gap-1.5"
               >
-                {pickText(lang, {
-                  en: 'User Panel / Verify',
-                  hi: 'यूज़र पैनल खोलें',
-                  bn: 'ইউজার প্যানেল খুলুন',
-                })}
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>
+                  {needsEmailVerification || needsPinRegistration
+                    ? pickText(lang, {
+                        en: 'Complete Verification',
+                        hi: 'वेरिफिकेशन पूरा करें',
+                        bn: 'ভেরিফিকেশন সম্পূর্ণ করুন',
+                      })
+                    : pickText(lang, {
+                        en: 'Login / Register',
+                        hi: 'लॉगिन / रजिस्टर',
+                        bn: 'লগইন / রেজিস্টার',
+                      })}
+                </span>
               </button>
             </div>
           )}
@@ -860,49 +898,82 @@ export const PricingModal: React.FC = () => {
               {pickText(lang, { en: 'Close', hi: 'बंद करें', bn: 'বন্ধ করুন' })}
             </button>
 
-            <button
-              type="button"
-              onClick={handlePayWithRazorpay}
-              disabled={processing || !selectedPlan}
-              className={`w-full sm:w-auto px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                razorpayConfigured
-                  ? 'bg-gradient-to-r from-emerald-400 via-amber-400 to-amber-500 hover:from-emerald-300 hover:to-amber-400 text-slate-950 shadow-amber-500/25'
-                  : 'bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-slate-950 shadow-rose-500/20'
-              }`}
-            >
-              {processing ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>
-                    {pickText(lang, {
-                      en: 'Opening Checkout...',
-                      hi: 'चेकआउट खुल रहा है...',
-                      bn: 'পেমেন্ট পেজ খুলছে...',
-                    })}
-                  </span>
-                </>
-              ) : !selectedPlan ? (
-                <span>No Plan Available</span>
-              ) : (
-                <>
-                  <CreditCard className="w-4 h-4 shrink-0" />
-                  <span>
-                    {isPro
-                      ? pickText(lang, {
-                          en: `Extend ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
-                          hi: `आगे बढ़ाएँ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
-                          bn: `রিনিউ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
-                        })
-                      : pickText(lang, {
-                          en: `Pay ₹${selectedPlan.priceInr} via Razorpay`,
-                          hi: `₹${selectedPlan.priceInr} भुगतान करें (Razorpay)`,
-                          bn: `₹${selectedPlan.priceInr} পেমেন্ট করুন (Razorpay)`,
-                        })}
-                  </span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </>
-              )}
-            </button>
+            {!isVerifiedActiveAccount ? (
+              <button
+                type="button"
+                onClick={() => {
+                  closePricing();
+                  openUserPanel();
+                }}
+                className="w-full sm:w-auto px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-r from-sky-400 to-amber-400 hover:from-sky-300 hover:to-amber-300 text-slate-950 shadow-sky-500/20"
+              >
+                <Lock className="w-4 h-4 shrink-0" />
+                <span>
+                  {needsEmailVerification || needsPinRegistration
+                    ? pickText(lang, {
+                        en: 'Verify Account & PIN to Pay',
+                        hi: 'भुगतान के लिए अकाउंट सत्यापित करें',
+                        bn: 'পেমেন্ট করতে অ্যাকাউন্ট ভেরিফাই করুন',
+                      })
+                    : pickText(lang, {
+                        en: selectedPlan
+                          ? `Login to Pay ₹${selectedPlan.priceInr}`
+                          : 'Login / Register to Pay',
+                        hi: selectedPlan
+                          ? `₹${selectedPlan.priceInr} भुगतान के लिए लॉगिन करें`
+                          : 'लॉगिन / रजिस्टर करें',
+                        bn: selectedPlan
+                          ? `₹${selectedPlan.priceInr} পেমেন্ট করতে লগইন করুন`
+                          : 'পেমেন্ট করতে লগইন করুন',
+                      })}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePayWithRazorpay}
+                disabled={processing || !selectedPlan}
+                className={`w-full sm:w-auto px-5 py-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  razorpayConfigured
+                    ? 'bg-gradient-to-r from-emerald-400 via-amber-400 to-amber-500 hover:from-emerald-300 hover:to-amber-400 text-slate-950 shadow-amber-500/25'
+                    : 'bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-slate-950 shadow-rose-500/20'
+                }`}
+              >
+                {processing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>
+                      {pickText(lang, {
+                        en: 'Opening Checkout...',
+                        hi: 'चेकआउट खुल रहा है...',
+                        bn: 'পেমেন্ট পেজ খুলছে...',
+                      })}
+                    </span>
+                  </>
+                ) : !selectedPlan ? (
+                  <span>No Plan Available</span>
+                ) : (
+                  <>
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    <span>
+                      {isPro
+                        ? pickText(lang, {
+                            en: `Extend ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
+                            hi: `आगे बढ़ाएँ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
+                            bn: `রিনিউ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
+                          })
+                        : pickText(lang, {
+                            en: `Pay ₹${selectedPlan.priceInr} via Razorpay`,
+                            hi: `₹${selectedPlan.priceInr} भुगतान करें (Razorpay)`,
+                            bn: `₹${selectedPlan.priceInr} পেমেন্ট করুন (Razorpay)`,
+                          })}
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>

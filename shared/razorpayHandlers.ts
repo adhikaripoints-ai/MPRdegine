@@ -1,5 +1,5 @@
 import { SUBSCRIPTION_PLANS, SubscriptionPlan, getPlanById } from './subscriptionPlans';
-import { fetchCustomPlanFromFirestore } from './customPlanServer';
+import { fetchCustomPlanFromFirestore, verifyFirebaseUserToken } from './customPlanServer';
 import {
   basicAuthHeader,
   hmacSha256Hex,
@@ -14,11 +14,66 @@ export interface RazorpayEnvConfig {
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_PLAN_ID_MONTHLY?: string;
   RAZORPAY_PLAN_ID_YEARLY?: string;
+  [key: string]: unknown;
 }
 
 export interface HandlerResult {
   status: number;
   body: Record<string, unknown>;
+}
+
+const KEY_ID_CANDIDATES = [
+  'RAZORPAY_KEY_ID',
+  'VITE_RAZORPAY_KEY_ID',
+  'RAZORPAY_API_KEY',
+  'RAZORPAY_KEY',
+  'RZP_KEY_ID',
+];
+
+const KEY_SECRET_CANDIDATES = [
+  'RAZORPAY_KEY_SECRET',
+  'RAZORPAY_SECRET',
+  'RAZORPAY_API_SECRET',
+  'RZP_KEY_SECRET',
+  'VITE_RAZORPAY_KEY_SECRET',
+];
+
+function lookupEnvNormalized(env: RazorpayEnvConfig, candidates: string[]): string {
+  const entries = Object.entries(env || {});
+  const byNormalizedName = new Map<string, string>();
+  for (const [rawKey, rawVal] of entries) {
+    if (typeof rawVal === 'string' && rawVal.trim()) {
+      byNormalizedName.set(rawKey.trim().toUpperCase(), rawVal.trim());
+    }
+  }
+  for (const candidate of candidates) {
+    const val = byNormalizedName.get(candidate.toUpperCase());
+    if (val) return val;
+  }
+  return '';
+}
+
+function resolveRazorpayEnv(env: RazorpayEnvConfig) {
+  const keyId = lookupEnvNormalized(env, KEY_ID_CANDIDATES);
+  const keySecret = lookupEnvNormalized(env, KEY_SECRET_CANDIDATES);
+  const monthlyPlanId = lookupEnvNormalized(env, ['RAZORPAY_PLAN_ID_MONTHLY']);
+  const yearlyPlanId = lookupEnvNormalized(env, ['RAZORPAY_PLAN_ID_YEARLY']);
+  const razorpayEnvKeysFound = Object.keys(env || {}).filter((k) =>
+    /razorpay|rzp/i.test(k)
+  );
+  const isNodeProcess = typeof process !== 'undefined' && env === (process.env as unknown);
+  const cloudflareBindingsCount = isNodeProcess
+    ? null
+    : Object.keys(env || {}).filter((k) => k !== 'ASSETS').length;
+
+  return {
+    keyId,
+    keySecret,
+    monthlyPlanId,
+    yearlyPlanId,
+    razorpayEnvKeysFound,
+    cloudflareBindingsCount,
+  };
 }
 
 async function resolveAuthoritativePlan(planId: string): Promise<SubscriptionPlan | undefined> {
@@ -36,11 +91,23 @@ export async function handleRazorpayStatus(
   env: RazorpayEnvConfig,
   options: StatusCheckOptions = {}
 ): Promise<HandlerResult> {
-  const keyId = (env.RAZORPAY_KEY_ID || env.VITE_RAZORPAY_KEY_ID || '').trim();
-  const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
+  const {
+    keyId,
+    keySecret,
+    monthlyPlanId,
+    yearlyPlanId,
+    razorpayEnvKeysFound,
+    cloudflareBindingsCount,
+  } = resolveRazorpayEnv(env);
+
   const hasKeyId = keyId.length > 5;
   const hasKeySecret = keySecret.length > 5;
   const keyFormatValid = hasKeyId ? /^rzp_(live|test)_[A-Za-z0-9]+$/.test(keyId) : false;
+  const keysSwapped =
+    hasKeyId &&
+    hasKeySecret &&
+    !keyFormatValid &&
+    /^rzp_(live|test)_[A-Za-z0-9]+$/.test(keySecret);
   const keyIdHint = hasKeyId ? `${keyId.slice(0, 14)}${keyId.length > 14 ? '...' : ''}` : null;
   const configured = Boolean(hasKeyId && hasKeySecret);
   const mode = !configured
@@ -49,9 +116,7 @@ export async function handleRazorpayStatus(
     ? 'live'
     : 'test';
 
-  const subscriptionsEnabled = Boolean(
-    env.RAZORPAY_PLAN_ID_MONTHLY?.trim() || env.RAZORPAY_PLAN_ID_YEARLY?.trim()
-  );
+  const subscriptionsEnabled = Boolean(monthlyPlanId || yearlyPlanId);
 
   let authStatus: 'unchecked' | 'valid' | 'invalid' | 'error' = 'unchecked';
   let authMessage: string | null = null;
@@ -64,6 +129,10 @@ export async function handleRazorpayStatus(
         : !hasKeyId
         ? 'RAZORPAY_KEY_ID is missing on this server.'
         : 'RAZORPAY_KEY_SECRET is missing on this server.';
+    } else if (keysSwapped) {
+      authStatus = 'invalid';
+      authMessage =
+        'RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET appear to be swapped! The value starting with rzp_live_ / rzp_test_ must be saved as RAZORPAY_KEY_ID.';
     } else if (!keyFormatValid) {
       authStatus = 'invalid';
       authMessage =
@@ -106,9 +175,12 @@ export async function handleRazorpayStatus(
       hasKeyId,
       hasKeySecret,
       keyFormatValid,
+      keysSwapped,
       keyIdHint,
       authStatus,
       authMessage,
+      razorpayEnvKeysFound,
+      cloudflareBindingsCount,
       mode,
       keyId: configured ? keyId : null,
       subscriptionsEnabled,
@@ -121,8 +193,7 @@ export async function handleCreateCheckout(
   rawBody: Record<string, unknown>,
   env: RazorpayEnvConfig
 ): Promise<HandlerResult> {
-  const keyId = (env.RAZORPAY_KEY_ID || env.VITE_RAZORPAY_KEY_ID || '').trim();
-  const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
+  const { keyId, keySecret, monthlyPlanId, yearlyPlanId } = resolveRazorpayEnv(env);
 
   if (!keyId || !keySecret) {
     return {
@@ -132,6 +203,22 @@ export async function handleCreateCheckout(
         code: 'RAZORPAY_NOT_CONFIGURED',
         error:
           'Razorpay API keys are not configured on the server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in your server/Cloudflare Variables and redeploy.',
+      },
+    };
+  }
+
+  const firebaseIdToken =
+    typeof rawBody.firebaseIdToken === 'string' ? rawBody.firebaseIdToken.trim() : '';
+  const authCheck = await verifyFirebaseUserToken(firebaseIdToken);
+  if (!authCheck.ok || !authCheck.uid) {
+    return {
+      status: authCheck.code === 'ACCOUNT_RESTRICTED' || authCheck.code === 'ACCOUNT_DISABLED' ? 403 : 401,
+      body: {
+        success: false,
+        code: authCheck.code || 'AUTH_REQUIRED',
+        error:
+          authCheck.error ||
+          'Login is strictly required before payment. Please sign in with your verified account first.',
       },
     };
   }
@@ -151,17 +238,19 @@ export async function handleCreateCheckout(
 
   const customerName =
     typeof rawBody.customerName === 'string' ? rawBody.customerName.trim().slice(0, 80) : '';
-  const customerEmail =
+  const customerEmailRaw =
     typeof rawBody.customerEmail === 'string' ? rawBody.customerEmail.trim().slice(0, 120) : '';
+  const customerEmail = customerEmailRaw || authCheck.email || '';
   const customerPhone =
     typeof rawBody.customerPhone === 'string' ? rawBody.customerPhone.trim().slice(0, 20) : '';
+  const customerUid = authCheck.uid;
 
   const razorpayPlanId = plan.isCustom
     ? plan.razorpayPlanId?.trim() || ''
     : plan.id === 'pro_monthly'
-    ? env.RAZORPAY_PLAN_ID_MONTHLY?.trim() || ''
+    ? monthlyPlanId
     : plan.id === 'pro_yearly'
-    ? env.RAZORPAY_PLAN_ID_YEARLY?.trim() || ''
+    ? yearlyPlanId
     : '';
 
   const authHeader = basicAuthHeader(keyId, keySecret);
@@ -184,6 +273,7 @@ export async function handleCreateCheckout(
             app: 'Bharat Design',
             planId: plan.id,
             planName: plan.name.en,
+            customerUid,
             customerName,
             customerEmail,
           },
@@ -235,6 +325,7 @@ export async function handleCreateCheckout(
           planId: plan.id,
           planName: plan.name.en,
           durationDays: String(plan.durationDays),
+          customerUid,
           customerName,
           customerEmail,
           customerPhone,
@@ -286,7 +377,7 @@ export async function handleVerifyPayment(
   rawBody: Record<string, unknown>,
   env: RazorpayEnvConfig
 ): Promise<HandlerResult> {
-  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
+  const { keySecret } = resolveRazorpayEnv(env);
   if (!keySecret) {
     return {
       status: 503,

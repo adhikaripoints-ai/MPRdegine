@@ -8,6 +8,7 @@ export interface CloudflareEnv {
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_PLAN_ID_MONTHLY?: string;
   RAZORPAY_PLAN_ID_YEARLY?: string;
+  [key: string]: unknown;
 }
 
 export interface CloudflarePagesContext {

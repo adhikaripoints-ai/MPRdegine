@@ -104,3 +104,140 @@ export async function fetchCustomPlanFromFirestore(
     return null;
   }
 }
+
+export interface VerifiedFirebaseUserResult {
+  ok: boolean;
+  uid?: string;
+  email?: string;
+  code?: string;
+  error?: string;
+}
+
+/**
+ * Verifies a Firebase Auth ID token and checks that the user has verified their email,
+ * completed PIN registration, and has an active (non-banned) account in Firestore.
+ * Uses pure HTTPS fetch so it works identically on Cloudflare Workers and Node.js.
+ */
+export async function verifyFirebaseUserToken(
+  idToken: string
+): Promise<VerifiedFirebaseUserResult> {
+  const cleanToken = typeof idToken === 'string' ? idToken.trim() : '';
+  if (!cleanToken || cleanToken.length < 20) {
+    return {
+      ok: false,
+      code: 'AUTH_REQUIRED',
+      error: 'Login is required before payment. Please sign in with your verified account first.',
+    };
+  }
+
+  const apiKey = firebaseConfig.apiKey;
+  const projectId = firebaseConfig.projectId;
+  const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+  if (!apiKey || !projectId) {
+    return {
+      ok: false,
+      code: 'FIREBASE_CONFIG_MISSING',
+      error: 'Firebase project configuration is missing on the server.',
+    };
+  }
+
+  try {
+    const authRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: cleanToken }),
+      }
+    );
+
+    if (!authRes.ok) {
+      return {
+        ok: false,
+        code: 'AUTH_INVALID',
+        error: 'Your login session expired or is invalid. Please sign in again before paying.',
+      };
+    }
+
+    const authJson = (await authRes.json().catch(() => ({}))) as {
+      users?: Array<{
+        localId?: string;
+        email?: string;
+        emailVerified?: boolean;
+        disabled?: boolean;
+      }>;
+    };
+
+    const user = authJson?.users?.[0];
+    if (!user?.localId) {
+      return {
+        ok: false,
+        code: 'AUTH_INVALID',
+        error: 'Login session not found. Please sign in again before payment.',
+      };
+    }
+
+    if (user.disabled) {
+      return {
+        ok: false,
+        code: 'ACCOUNT_DISABLED',
+        error: 'This user account has been disabled.',
+      };
+    }
+
+    if (!user.emailVerified) {
+      return {
+        ok: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        error: 'Please verify your email address before making a payment.',
+      };
+    }
+
+    // Verify user completed PIN registration and is currently active in Firestore
+    const userDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      projectId
+    )}/databases/${encodeURIComponent(databaseId)}/documents/users/${encodeURIComponent(
+      user.localId
+    )}`;
+
+    const userDocRes = await fetch(userDocUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${cleanToken}`,
+      },
+    });
+
+    if (!userDocRes.ok) {
+      return {
+        ok: false,
+        code: 'PIN_SETUP_INCOMPLETE',
+        error: 'Please complete your account PIN setup in User Panel before paying.',
+      };
+    }
+
+    const userDocJson = (await userDocRes.json().catch(() => ({}))) as {
+      fields?: Record<string, FirestoreRestValue>;
+    };
+    const accountStatus = readString(userDocJson?.fields?.status);
+    if (accountStatus && accountStatus !== 'active') {
+      return {
+        ok: false,
+        code: 'ACCOUNT_RESTRICTED',
+        error: `Your account is currently ${accountStatus} and cannot make payments.`,
+      };
+    }
+
+    return {
+      ok: true,
+      uid: user.localId,
+      email: user.email || readString(userDocJson?.fields?.email),
+    };
+  } catch {
+    return {
+      ok: false,
+      code: 'AUTH_VERIFY_FAILED',
+      error: 'Could not verify your login session. Please try again.',
+    };
+  }
+}

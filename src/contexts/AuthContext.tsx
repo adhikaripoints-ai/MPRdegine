@@ -440,7 +440,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await auth.currentUser.reload();
       const refreshed = auth.currentUser;
-      setFirebaseUser(refreshed ? ({ ...refreshed } as User) : null);
+      setFirebaseUser(refreshed);
       if (refreshed?.emailVerified) {
         // Trigger profile check/creation cleanly
         const snap = await getDoc(doc(db, 'users', refreshed.uid));

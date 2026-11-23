@@ -14,6 +14,7 @@ export type RazorpayPreferredMethod = 'all' | 'upi' | 'card' | 'netbanking';
 
 export interface RazorpayCheckoutParams {
   plan: SubscriptionPlan;
+  firebaseIdToken: string;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -67,6 +68,7 @@ export function loadRazorpaySdk(): Promise<boolean> {
  */
 export async function triggerRazorpayCheckout({
   plan,
+  firebaseIdToken,
   customerName = '',
   customerEmail = '',
   customerPhone = '',
@@ -75,6 +77,13 @@ export async function triggerRazorpayCheckout({
   onError,
   onDismiss,
 }: RazorpayCheckoutParams): Promise<void> {
+  if (!firebaseIdToken || !firebaseIdToken.trim()) {
+    onError(
+      'Login is strictly required before payment. Please sign in with your verified account first.'
+    );
+    return;
+  }
+
   const sdkLoaded = await loadRazorpaySdk();
   if (!sdkLoaded || !window.Razorpay) {
     onError(
@@ -88,6 +97,7 @@ export async function triggerRazorpayCheckout({
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       planId: plan.id,
+      firebaseIdToken: firebaseIdToken.trim(),
       customerName: customerName.trim(),
       customerEmail: customerEmail.trim(),
       customerPhone: customerPhone.trim(),
