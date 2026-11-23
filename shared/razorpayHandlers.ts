@@ -496,3 +496,47 @@ export async function handleVerifyPayment(
     },
   };
 }
+
+export async function handleRazorpayCallbackRedirect(
+  rawBody: Record<string, unknown>,
+  origin: string,
+  env: RazorpayEnvConfig
+): Promise<{ redirectUrl: string }> {
+  const safeOrigin = origin.replace(/\/+$/, '');
+  const errDesc =
+    (typeof rawBody['error[description]'] === 'string' && rawBody['error[description]']) ||
+    (typeof (rawBody.error as any)?.description === 'string' && (rawBody.error as any).description) ||
+    (typeof rawBody['error[reason]'] === 'string' && rawBody['error[reason]']) ||
+    '';
+
+  if (errDesc && !rawBody.razorpay_payment_id) {
+    return {
+      redirectUrl: `${safeOrigin}/#razorpay_error=${encodeURIComponent(errDesc)}`,
+    };
+  }
+
+  const verifyResult = await handleVerifyPayment(rawBody, env);
+  const proStatus = verifyResult.body?.proStatus as Record<string, unknown> | undefined;
+
+  if (verifyResult.status === 200 && verifyResult.body?.success && proStatus?.token) {
+    const params = new URLSearchParams({
+      razorpay_success: '1',
+      token: String(proStatus.token || ''),
+      planId: String(proStatus.planId || ''),
+      paymentId: String(proStatus.paymentId || ''),
+      referenceId: String(proStatus.referenceId || ''),
+      expiresAt: String(proStatus.expiresAt || ''),
+    });
+    return {
+      redirectUrl: `${safeOrigin}/#${params.toString()}`,
+    };
+  }
+
+  const fallbackErr =
+    (typeof verifyResult.body?.error === 'string' && verifyResult.body.error) ||
+    errDesc ||
+    'Payment could not be verified. Please try again.';
+  return {
+    redirectUrl: `${safeOrigin}/#razorpay_error=${encodeURIComponent(fallbackErr)}`,
+  };
+}

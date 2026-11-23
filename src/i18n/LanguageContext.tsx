@@ -26,6 +26,7 @@ export const UI_TRANSLATIONS = {
     bannerMaker: { en: 'Banner Maker', hi: 'बैनर मेकर', bn: 'ব্যানার মেকার' },
     logoMaker: { en: 'Logo Maker', hi: 'लोगो मेकर', bn: 'লোগো মেকার' },
     adMaker: { en: 'Ad Maker', hi: 'विज्ञापन मेकर', bn: 'অ্যাড মেকার' },
+    icardMaker: { en: 'iCard Studio', hi: 'आई-कार्ड स्टूडियो', bn: 'আই-কার্ড স্টুডিও' },
     templates: { en: 'Templates', hi: 'टेम्पलेट्स', bn: 'টেমপ্লেট' },
     copyAssistant: { en: 'Copy Assistant', hi: 'कॉपी असिस्टेंट', bn: 'কপি অ্যাসিস্ট্যান্ট' },
     qrCode: { en: 'QR Code', hi: 'QR कोड', bn: 'QR কোড' },
@@ -147,6 +148,12 @@ export const UI_TRANSLATIONS = {
       en: 'Design Instagram posts, WhatsApp status flyers, and print pamphlets with exact offers and store info.',
       hi: 'Instagram, WhatsApp स्टेटस और प्रिंट फ़्लायर के लिए ऑफ़र विज्ञापन डिज़ाइन करें।',
       bn: 'ইনস্টাগ্রাম, হোয়াটসঅ্যাপ স্ট্যাটাস ও প্রিন্ট লিফলেটের জন্য সঠিক অফারসহ বিজ্ঞাপন তৈরি করুন।',
+    },
+    icardTitle: { en: '5. ID Card, Badge & ATM Visiting Card', hi: '५. आई-कार्ड, बैज व ATM विज़िटिंग कार्ड', bn: '৫. আইডি কার্ড, ব্যাচ ও ATM ভিজিটিং কার্ড' },
+    icardDesc: {
+      en: 'Step-by-step School, College, Employee ID cards, Event Badges & metallic ATM-style Visiting Cards with photo, chip, QR & rotation.',
+      hi: 'स्कूल, कॉलेज, कर्मचारी आईडी कार्ड, इवेंट बैज और स्मार्ट चिप वाले ATM-स्टाइल विज़िटिंग कार्ड स्टेप-बाय-स्टेप बनाएँ।',
+      bn: 'স্কুল, কলেজ ও অফিস এমপ্লয়ি আইডি কার্ড, ইভেন্ট ব্যাচ এবং স্মার্ট চিপ ও QR-সহ ATM স্টাইল ভিজিটিং কার্ড ধাপে ধাপে তৈরি করুন।',
     },
     qrTitle: { en: 'UPI & WhatsApp QR Code Generator', hi: 'UPI और WhatsApp QR कोड जनरेटर', bn: 'UPI ও WhatsApp QR কোড জেনারেটর' },
     qrDesc: {

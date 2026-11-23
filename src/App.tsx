@@ -25,6 +25,7 @@ import { ExportModal } from './components/ExportModal';
 import { BannerWizardModal } from './components/BannerWizardModal';
 import { LogoWizardModal } from './components/LogoWizardModal';
 import { AdWizardModal } from './components/AdWizardModal';
+import { IdCardWizardModal } from './components/IdCardWizardModal';
 import { HomeDashboardModal } from './components/HomeDashboardModal';
 import { QrCodeModal } from './components/QrCodeModal';
 import { PricingModal } from './components/PricingModal';
@@ -48,6 +49,7 @@ import {
   Crown,
   UserCheck,
   ShieldAlert,
+  IdCard,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -99,6 +101,7 @@ export default function App() {
   const [isBannerWizardOpen, setIsBannerWizardOpen] = useState(false);
   const [isLogoWizardOpen, setIsLogoWizardOpen] = useState(false);
   const [isAdWizardOpen, setIsAdWizardOpen] = useState(false);
+  const [isIdCardWizardOpen, setIsIdCardWizardOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -512,6 +515,17 @@ export default function App() {
     setMobileTab('canvas');
   };
 
+  // Apply Wizard Generated ID Card / Badge / ATM Visiting Card
+  const handleApplyIdCard = (cardData: Partial<DesignProject>) => {
+    setProject((prev) => ({
+      ...prev,
+      ...cardData,
+      id: `icard-${Date.now()}`,
+    } as DesignProject));
+    setCurrentMode('icard');
+    setMobileTab('canvas');
+  };
+
   // Apply Trilingual AI Copy to Design Layers
   const handleApplyAiCopy = (data: CopySuggestionPayload) => {
     const targetHeadline = data.headlineLocal || data.headlineBengali || data.headlineEnglish;
@@ -654,6 +668,7 @@ export default function App() {
         onOpenBannerWizard={() => setIsBannerWizardOpen(true)}
         onOpenLogoWizard={() => setIsLogoWizardOpen(true)}
         onOpenAdWizard={() => setIsAdWizardOpen(true)}
+        onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenAiCopy={() => setIsAiCopyOpen(true)}
         onOpenQrGenerator={() => setIsQrCodeOpen(true)}
@@ -831,6 +846,20 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsIdCardWizardOpen(true);
+                }}
+                className="p-3 bg-gradient-to-br from-sky-500/15 to-amber-500/10 border border-sky-500/40 rounded-xl text-left hover:border-sky-400 transition-colors col-span-2"
+              >
+                <IdCard className="w-4 h-4 text-sky-400 mb-1" />
+                <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.icardMaker)}</div>
+                <div className="text-[10px] text-sky-300">
+                  School · College · Employee ID · VIP Badge · ATM Visiting Card
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   setIsTemplatesOpen(true);
                 }}
                 className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-left hover:border-amber-500/50 transition-colors"
@@ -932,6 +961,7 @@ export default function App() {
         onOpenBannerWizard={() => setIsBannerWizardOpen(true)}
         onOpenLogoWizard={() => setIsLogoWizardOpen(true)}
         onOpenAdWizard={() => setIsAdWizardOpen(true)}
+        onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenQrCode={() => setIsQrCodeOpen(true)}
       />
@@ -955,6 +985,13 @@ export default function App() {
         isOpen={isAdWizardOpen}
         onClose={() => setIsAdWizardOpen(false)}
         onApplyAd={handleApplyAd}
+      />
+
+      {/* ID Card, Badge & ATM Visiting Card Studio Wizard */}
+      <IdCardWizardModal
+        isOpen={isIdCardWizardOpen}
+        onClose={() => setIsIdCardWizardOpen(false)}
+        onApplyIdCard={handleApplyIdCard}
       />
 
       {/* AI Image Generator Modal */}

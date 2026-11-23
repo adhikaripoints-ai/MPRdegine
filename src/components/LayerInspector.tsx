@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DesignProject, DesignLayer, TextLayer, MotifLayer, ShapeLayer, QrCodeLayer, BackgroundConfig } from '../types/design';
+import { DesignProject, DesignLayer, TextLayer, MotifLayer, ShapeLayer, ImageLayer, QrCodeLayer, BackgroundConfig } from '../types/design';
 import { INDIC_MOTIFS } from '../data/indicMotifs';
 import { IndicKeyboardHelper } from './IndicKeyboardHelper';
 import { useLanguage, UI_TRANSLATIONS } from '../i18n/LanguageContext';
@@ -178,6 +178,8 @@ export const LayerInspector: React.FC<LayerInspectorProps> = ({
   const motifLayer = isMotif ? (selectedLayer as MotifLayer) : null;
   const isShape = selectedLayer.type === 'shape';
   const shapeLayer = isShape ? (selectedLayer as ShapeLayer) : null;
+  const isImage = selectedLayer.type === 'image';
+  const imageLayer = isImage ? (selectedLayer as ImageLayer) : null;
   const isQr = selectedLayer.type === 'qrcode';
   const qrLayer = isQr ? (selectedLayer as QrCodeLayer) : null;
 
@@ -593,6 +595,139 @@ export const LayerInspector: React.FC<LayerInspectorProps> = ({
               value={shapeLayer.strokeWidth || 0}
               onChange={(e) =>
                 onUpdateLayer({ ...shapeLayer, strokeWidth: parseInt(e.target.value, 10) })
+              }
+              className="w-full accent-amber-400"
+            />
+          </div>
+          {shapeLayer.shapeType !== 'circle' && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-300">{t(UI_TRANSLATIONS.inspector.cornerRadius)}</span>
+                <span className="font-mono text-slate-400">{shapeLayer.borderRadius || 0}px</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="80"
+                value={shapeLayer.borderRadius || 0}
+                onChange={(e) =>
+                  onUpdateLayer({ ...shapeLayer, borderRadius: parseInt(e.target.value, 10) })
+                }
+                className="w-full accent-amber-400"
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">W (px)</label>
+              <input
+                type="number"
+                min="10"
+                max="2000"
+                value={shapeLayer.width}
+                onChange={(e) =>
+                  onUpdateLayer({ ...shapeLayer, width: parseInt(e.target.value, 10) || 20 })
+                }
+                className="w-full px-2 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-slate-200 font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">H (px)</label>
+              <input
+                type="number"
+                min="10"
+                max="2000"
+                value={shapeLayer.height}
+                onChange={(e) =>
+                  onUpdateLayer({ ...shapeLayer, height: parseInt(e.target.value, 10) || 20 })
+                }
+                className="w-full px-2 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-slate-200 font-mono"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* IMAGE / PHOTO FRAME SPECIFIC CONTROLS */}
+      {isImage && imageLayer && (
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-300">
+              {lang === 'hi'
+                ? 'फ़ोटो फ़्रेम आकार (Photo Frame)'
+                : lang === 'bn'
+                ? 'ছবির ফ্রেম স্টাইল (Photo Shape)'
+                : 'Photo Frame Shape'}
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['rect', 'rounded', 'circle'] as const).map((shape) => (
+                <button
+                  key={shape}
+                  type="button"
+                  onClick={() => onUpdateLayer({ ...imageLayer, clipShape: shape })}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors ${
+                    (imageLayer.clipShape || 'rect') === shape
+                      ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {shape === 'rect' ? 'Square' : shape === 'rounded' ? 'Rounded' : 'Circle'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">W (px)</label>
+              <input
+                type="number"
+                min="24"
+                max="1600"
+                value={imageLayer.width}
+                onChange={(e) =>
+                  onUpdateLayer({ ...imageLayer, width: parseInt(e.target.value, 10) || 40 })
+                }
+                className="w-full px-2 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-slate-200 font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">H (px)</label>
+              <input
+                type="number"
+                min="24"
+                max="1600"
+                value={imageLayer.height}
+                onChange={(e) =>
+                  onUpdateLayer({ ...imageLayer, height: parseInt(e.target.value, 10) || 40 })
+                }
+                className="w-full px-2 py-1 bg-slate-950 border border-slate-800 rounded text-xs text-slate-200 font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-300">{t(UI_TRANSLATIONS.inspector.borderStroke)}</span>
+            <input
+              type="color"
+              value={imageLayer.borderColor || '#FFFFFF'}
+              onChange={(e) => onUpdateLayer({ ...imageLayer, borderColor: e.target.value })}
+              className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-300">{t(UI_TRANSLATIONS.inspector.borderSize)}</span>
+              <span className="font-mono text-slate-400">{imageLayer.borderWidth || 0}px</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="16"
+              value={imageLayer.borderWidth || 0}
+              onChange={(e) =>
+                onUpdateLayer({ ...imageLayer, borderWidth: parseInt(e.target.value, 10) })
               }
               className="w-full accent-amber-400"
             />

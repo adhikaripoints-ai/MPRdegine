@@ -10,11 +10,21 @@ declare global {
   }
 }
 
+export const PENDING_CHECKOUT_STORAGE_KEY = 'bharat_design_pending_checkout_v1';
+
+export interface PendingCheckoutData {
+  planId: string;
+  initiatedSubId: string | null;
+  plan: SubscriptionPlan;
+  createdAt: number;
+}
+
 export type RazorpayPreferredMethod = 'all' | 'upi' | 'card' | 'netbanking';
 
 export interface RazorpayCheckoutParams {
   plan: SubscriptionPlan;
   firebaseIdToken: string;
+  initiatedSubId?: string | null;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -69,6 +79,7 @@ export function loadRazorpaySdk(): Promise<boolean> {
 export async function triggerRazorpayCheckout({
   plan,
   firebaseIdToken,
+  initiatedSubId = null,
   customerName = '',
   customerEmail = '',
   customerPhone = '',
@@ -217,6 +228,35 @@ export async function triggerRazorpayCheckout({
     if (data.orderId) {
       options.order_id = data.orderId;
     }
+  }
+
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+  const isMobileBrowser =
+    typeof navigator !== 'undefined' &&
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(navigator.userAgent);
+  const useMobileRedirect = !isInIframe && isMobileBrowser;
+
+  if (useMobileRedirect) {
+    try {
+      const pending: PendingCheckoutData = {
+        planId: plan.id,
+        initiatedSubId: initiatedSubId || null,
+        plan,
+        createdAt: Date.now(),
+      };
+      localStorage.setItem(PENDING_CHECKOUT_STORAGE_KEY, JSON.stringify(pending));
+    } catch {
+      // Ignore storage failures
+    }
+
+    const cbParams = new URLSearchParams({
+      planId: plan.id,
+      customerName: cleanName,
+      customerEmail: cleanEmail,
+      customerPhone: cleanContact,
+    });
+    options.redirect = true;
+    options.callback_url = `${window.location.origin}/api/razorpay/callback?${cbParams.toString()}`;
   }
 
   const rzp = new window.Razorpay(options);

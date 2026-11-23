@@ -5,7 +5,7 @@ export interface MotifDef {
   name: string;
   nameBengali: string;
   nameHindi: string;
-  category: 'festive' | 'business' | 'decorative' | 'contact';
+  category: 'festive' | 'business' | 'decorative' | 'contact' | 'icard';
   viewBox: string;
   render: (fill: string, stroke?: string, strokeWidth?: number) => React.ReactElement;
 }
@@ -256,6 +256,151 @@ export const INDIC_MOTIFS: Record<string, MotifDef> = {
         <circle cx="110" cy="20" r="3" />
         <path d="M100 8 C96 14, 96 16, 100 20 C104 16, 104 14, 100 8 Z" />
         <path d="M100 32 C96 26, 96 24, 100 20 C104 24, 104 26, 100 32 Z" />
+      </g>
+    ),
+  },
+
+  emv_chip: {
+    key: 'emv_chip',
+    name: 'ATM Smart EMV Chip',
+    nameBengali: 'ATM গোল্ড চিপ',
+    nameHindi: 'ATM स्मार्ट चिप',
+    category: 'icard',
+    viewBox: '0 0 120 90',
+    render: (fill, stroke = '#78350F') => (
+      <g>
+        <rect x="4" y="4" width="112" height="82" rx="14" fill={fill || '#FACC15'} stroke={stroke || '#78350F'} strokeWidth="2.5" />
+        <rect x="12" y="12" width="96" height="66" rx="10" fill="none" stroke={stroke || '#78350F'} strokeOpacity="0.45" strokeWidth="1.5" />
+        <line x1="4" y1="32" x2="42" y2="32" stroke={stroke || '#78350F'} strokeWidth="2" />
+        <line x1="4" y1="58" x2="42" y2="58" stroke={stroke || '#78350F'} strokeWidth="2" />
+        <line x1="78" y1="32" x2="116" y2="32" stroke={stroke || '#78350F'} strokeWidth="2" />
+        <line x1="78" y1="58" x2="116" y2="58" stroke={stroke || '#78350F'} strokeWidth="2" />
+        <rect x="42" y="18" width="36" height="54" rx="6" fill="none" stroke={stroke || '#78350F'} strokeWidth="2" />
+        <line x1="60" y1="4" x2="60" y2="18" stroke={stroke || '#78350F'} strokeWidth="2" />
+        <line x1="60" y1="72" x2="60" y2="86" stroke={stroke || '#78350F'} strokeWidth="2" />
+      </g>
+    ),
+  },
+
+  nfc_wave: {
+    key: 'nfc_wave',
+    name: 'Contactless NFC Icon',
+    nameBengali: 'NFC কন্টাক্টলেস',
+    nameHindi: 'NFC कॉन्टैक्टलेस',
+    category: 'icard',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g fill="none" stroke={fill || '#FFFFFF'} strokeWidth="7" strokeLinecap="round">
+        <path d="M26 38 A18 18 0 0 1 26 62" />
+        <path d="M42 29 A30 30 0 0 1 42 71" />
+        <path d="M58 20 A44 44 0 0 1 58 80" />
+        <path d="M74 11 A58 58 0 0 1 74 89" />
+      </g>
+    ),
+  },
+
+  school_crest: {
+    key: 'school_crest',
+    name: 'School & College Crest',
+    nameBengali: 'স্কুল ও কলেজ ক্রেস্ট',
+    nameHindi: 'स्कूल व कॉलेज प्रतीक',
+    category: 'icard',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <path
+          d="M50 8 L86 20 V48 C86 70, 68 85, 50 93 C32 85, 14 70, 14 48 V20 Z"
+          fill={fill || '#1D4ED8'}
+          stroke="#FFFFFF"
+          strokeWidth="3"
+        />
+        <path
+          d="M26 36 C36 33, 45 36, 50 42 C55 36, 64 33, 74 36 V64 C64 61, 55 64, 50 69 C45 64, 36 61, 26 64 Z"
+          fill="#FFFFFF"
+          fillOpacity="0.95"
+        />
+        <line x1="50" y1="42" x2="50" y2="69" stroke={fill || '#1D4ED8'} strokeWidth="2.5" />
+        <circle cx="50" cy="24" r="6" fill="#FACC15" />
+      </g>
+    ),
+  },
+
+  office_shield: {
+    key: 'office_shield',
+    name: 'Corporate Office Emblem',
+    nameBengali: 'অফিস ও কর্পোরেট লোগো',
+    nameHindi: 'ऑफिस कॉर्पोरेट प्रतीक',
+    category: 'icard',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <polygon
+          points="50,6 90,28 90,72 50,94 10,72 10,28"
+          fill={fill || '#0F766E'}
+          stroke="#FFFFFF"
+          strokeWidth="3"
+        />
+        <rect x="30" y="34" width="40" height="36" rx="4" fill="#FFFFFF" fillOpacity="0.95" />
+        <rect x="42" y="26" width="16" height="10" rx="2" fill="none" stroke="#FFFFFF" strokeWidth="3.5" />
+        <line x1="30" y1="50" x2="70" y2="50" stroke={fill || '#0F766E'} strokeWidth="3" />
+      </g>
+    ),
+  },
+
+  vip_badge_star: {
+    key: 'vip_badge_star',
+    name: 'VIP / Event Badge Crest',
+    nameBengali: 'VIP ও ইভেন্ট ব্যাচ স্টার',
+    nameHindi: 'VIP व इवेंट बैज',
+    category: 'icard',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g>
+        <circle cx="50" cy="50" r="44" fill={fill || '#F59E0B'} stroke="#FFFFFF" strokeWidth="3" />
+        <circle cx="50" cy="50" r="35" fill="none" stroke="#FFFFFF" strokeWidth="1.5" strokeDasharray="4 3" />
+        <polygon
+          points="50,20 58,38 78,40 63,53 67,73 50,63 33,73 37,53 22,40 42,38"
+          fill="#FFFFFF"
+        />
+      </g>
+    ),
+  },
+
+  lanyard_slot: {
+    key: 'lanyard_slot',
+    name: 'ID Card Lanyard Punch Slot',
+    nameBengali: 'ফিতা লাগানোর ছিদ্র (Slot)',
+    nameHindi: 'लैनयार्ड पंच स्लॉट',
+    category: 'icard',
+    viewBox: '0 0 160 44',
+    render: (fill, stroke = '#94A3B8') => (
+      <g>
+        <rect x="14" y="10" width="132" height="24" rx="12" fill={fill || '#0F172A'} stroke={stroke || '#94A3B8'} strokeWidth="3" />
+        <rect x="20" y="15" width="120" height="14" rx="7" fill="#020617" fillOpacity="0.85" />
+      </g>
+    ),
+  },
+
+  barcode_strip: {
+    key: 'barcode_strip',
+    name: 'ID Verification Barcode',
+    nameBengali: 'আইডি বারকোড স্ট্রিপ',
+    nameHindi: 'आईडी बारकोड स्ट्रिप',
+    category: 'icard',
+    viewBox: '0 0 220 50',
+    render: (fill) => (
+      <g fill={fill || '#0F172A'}>
+        {[6, 12, 19, 24, 32, 37, 45, 53, 58, 66, 72, 78, 86, 92, 99, 108, 114, 120, 128, 134, 141, 149, 155, 163, 170, 177, 185, 193, 200, 208].map(
+          (x, idx) => (
+            <rect
+              key={x}
+              x={x}
+              y="4"
+              width={idx % 4 === 0 ? 4 : idx % 3 === 0 ? 3 : 1.8}
+              height="42"
+            />
+          )
+        )}
       </g>
     ),
   },

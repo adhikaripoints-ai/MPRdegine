@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   QrCode,
   Crown,
+  IdCard,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -21,6 +22,7 @@ interface HomeDashboardModalProps {
   onOpenBannerWizard: () => void;
   onOpenLogoWizard: () => void;
   onOpenAdWizard: () => void;
+  onOpenIdCardWizard?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -32,6 +34,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenBannerWizard,
   onOpenLogoWizard,
   onOpenAdWizard,
+  onOpenIdCardWizard,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -237,6 +240,38 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                   <span>Flyers & Pamphlets</span>
                 </div>
               </div>
+
+              {/* Card 5: ID Card, Badge & ATM Visiting Card Studio */}
+              {onOpenIdCardWizard && (
+                <div
+                  onClick={() => {
+                    onClose();
+                    onOpenIdCardWizard();
+                  }}
+                  className="sm:col-span-2 group p-4 bg-gradient-to-r from-sky-500/10 via-slate-950 to-amber-500/10 border border-sky-500/40 hover:border-sky-400 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-sky-500/10 flex flex-col justify-between"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/40 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                      <IdCard className="w-5 h-5 text-sky-400" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-sm font-bold text-white group-hover:text-sky-300 transition-colors flex items-center justify-between gap-2">
+                        <span>{t(UI_TRANSLATIONS.dashboard.icardTitle)}</span>
+                        <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-sky-400 transition-colors shrink-0" />
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                        {t(UI_TRANSLATIONS.dashboard.icardDesc)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 flex-wrap gap-2">
+                    <span className="text-sky-300 font-semibold">
+                      School · College · Employee ID · VIP Badge · ATM Visiting Card
+                    </span>
+                    <span className="font-mono text-amber-300">CR80 · 3.5"×2" · Rotation · EN/HI/BN</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

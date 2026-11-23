@@ -1,13 +1,13 @@
 export type AppLanguage = 'en' | 'hi' | 'bn';
 
-export type DesignMode = 'text-to-image' | 'banner' | 'logo' | 'advertisement';
+export type DesignMode = 'text-to-image' | 'banner' | 'logo' | 'advertisement' | 'icard';
 
 export type AspectPreset = {
   id: string;
   name: string;
   width: number;
   height: number;
-  category: 'banner' | 'social' | 'logo' | 'print' | 'square';
+  category: 'banner' | 'social' | 'logo' | 'print' | 'square' | 'icard';
   labelBengali?: string;
   labelHindi?: string;
 };
@@ -85,6 +85,10 @@ export interface ShapeLayer extends BaseLayer {
 export interface ImageLayer extends BaseLayer {
   type: 'image';
   src: string;
+  clipShape?: 'rect' | 'rounded' | 'circle';
+  borderRadius?: number;
+  borderColor?: string;
+  borderWidth?: number;
 }
 
 export interface QrCodeLayer extends BaseLayer {

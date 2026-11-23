@@ -351,12 +351,14 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
             {project.layers.map((layer) => {
               if (layer.visible === false) return null;
               const isSelected = layer.id === project.selectedLayerId;
+              const rotOriginX = layer.type === 'text' ? layer.x : layer.x + (layer.width || 0) / 2;
+              const rotOriginY = layer.type === 'text' ? layer.y : layer.y + (layer.height || 0) / 2;
 
               return (
                 <g
                   key={layer.id}
                   id={`layer-${layer.id}`}
-                  transform={`rotate(${layer.rotation || 0} ${layer.x} ${layer.y})`}
+                  transform={`rotate(${layer.rotation || 0} ${rotOriginX} ${rotOriginY})`}
                   opacity={layer.opacity ?? 1}
                   className="cursor-move"
                   onPointerDown={(e) => handlePointerDownLayer(e, layer)}
@@ -518,17 +520,61 @@ const RenderShapeLayer: React.FC<{ layer: ShapeLayer; isSelected: boolean }> = (
   );
 };
 
-// Sub-renderer for image elements
+// Sub-renderer for image elements (supports crisp rounded/circle passport photo clipping for ID cards)
 const RenderImageLayer: React.FC<{ layer: ImageLayer; isSelected: boolean }> = ({ layer }) => {
+  const clipShape = layer.clipShape || 'rect';
+  const rx = clipShape === 'rounded' ? layer.borderRadius ?? 18 : 0;
+  const clipId = `img-clip-${layer.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const borderWidth = layer.borderWidth || 0;
+  const cx = layer.x + layer.width / 2;
+  const cy = layer.y + layer.height / 2;
+  const r = Math.min(layer.width, layer.height) / 2;
+
   return (
-    <image
-      href={layer.src}
-      x={layer.x}
-      y={layer.y}
-      width={layer.width}
-      height={layer.height}
-      preserveAspectRatio="xMidYMid slice"
-    />
+    <g>
+      {clipShape !== 'rect' && (
+        <defs>
+          <clipPath id={clipId}>
+            {clipShape === 'circle' ? (
+              <circle cx={cx} cy={cy} r={r} />
+            ) : (
+              <rect x={layer.x} y={layer.y} width={layer.width} height={layer.height} rx={rx} />
+            )}
+          </clipPath>
+        </defs>
+      )}
+      <image
+        href={layer.src}
+        x={layer.x}
+        y={layer.y}
+        width={layer.width}
+        height={layer.height}
+        preserveAspectRatio="xMidYMid slice"
+        clipPath={clipShape !== 'rect' ? `url(#${clipId})` : undefined}
+      />
+      {borderWidth > 0 && clipShape === 'circle' && (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill="none"
+          stroke={layer.borderColor || '#FFFFFF'}
+          strokeWidth={borderWidth}
+        />
+      )}
+      {borderWidth > 0 && clipShape !== 'circle' && (
+        <rect
+          x={layer.x}
+          y={layer.y}
+          width={layer.width}
+          height={layer.height}
+          rx={rx}
+          fill="none"
+          stroke={layer.borderColor || '#FFFFFF'}
+          strokeWidth={borderWidth}
+        />
+      )}
+    </g>
   );
 };
 

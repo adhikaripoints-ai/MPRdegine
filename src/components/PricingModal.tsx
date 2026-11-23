@@ -23,7 +23,12 @@ import { useSubscription } from '../contexts/SubscriptionContext';
 import { useAuth } from '../contexts/AuthContext';
 import { auth } from '../firebase';
 import { PlanId, formatPlanDisplayName } from '../../shared/subscriptionPlans';
-import { RazorpayPreferredMethod, triggerRazorpayCheckout } from '../utils/razorpay';
+import {
+  PENDING_CHECKOUT_STORAGE_KEY,
+  PendingCheckoutData,
+  RazorpayPreferredMethod,
+  triggerRazorpayCheckout,
+} from '../utils/razorpay';
 
 export const PricingModal: React.FC = () => {
   const { lang } = useLanguage();
@@ -41,6 +46,8 @@ export const PricingModal: React.FC = () => {
     plans,
     isPricingOpen,
     upgradeReason,
+    pendingCallbackResult,
+    clearPendingCallbackResult,
     closePricing,
     activatePro,
     clearProSession,
@@ -91,11 +98,94 @@ export const PricingModal: React.FC = () => {
     }
   }, [isPricingOpen, refreshStatus]);
 
-  if (!isPricingOpen) return null;
-
   const isVerifiedActiveAccount = Boolean(
     firebaseUser?.emailVerified && userProfile && userProfile.status === 'active'
   );
+
+  useEffect(() => {
+    if (!pendingCallbackResult) return;
+
+    let savedPending: PendingCheckoutData | null = null;
+    try {
+      const raw = localStorage.getItem(PENDING_CHECKOUT_STORAGE_KEY);
+      if (raw) {
+        savedPending = JSON.parse(raw) as PendingCheckoutData;
+      }
+    } catch {
+      savedPending = null;
+    }
+
+    if (pendingCallbackResult.type === 'error') {
+      if (savedPending?.initiatedSubId && isVerifiedActiveAccount) {
+        void markSubscriptionFailed(savedPending.initiatedSubId, 'failed');
+      }
+      try {
+        localStorage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+      setErrorMsg(pendingCallbackResult.message || 'Payment could not be completed.');
+      clearPendingCallbackResult();
+      return;
+    }
+
+    if (pendingCallbackResult.type === 'success' && pendingCallbackResult.proStatus) {
+      // Wait for Firebase Auth + profile restoration after redirect before writing Firestore credit
+      if (!isVerifiedActiveAccount) return;
+
+      const status = pendingCallbackResult.proStatus;
+      const resolvedPlan =
+        savedPending?.plan ||
+        plans.find((p) => p.id === status.planId) ||
+        plans[0];
+
+      if (resolvedPlan) {
+        const safePayId =
+          status.paymentId && status.paymentId.length >= 5
+            ? status.paymentId
+            : `pay_${Date.now()}`;
+        const safeOrderId =
+          status.referenceId && status.referenceId.length >= 5
+            ? status.referenceId
+            : `ord_${Date.now()}`;
+        const fallbackExpiry =
+          Date.now() + (resolvedPlan.durationDays || 30) * 24 * 60 * 60 * 1000;
+
+        void recordCompletedSubscription({
+          subId: savedPending?.initiatedSubId || null,
+          plan: resolvedPlan,
+          razorpayPaymentId: safePayId,
+          razorpayOrderId: safeOrderId,
+          expiresAt: status.expiresAt || fallbackExpiry,
+        });
+      }
+
+      try {
+        localStorage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+
+      setSuccessMsg(
+        pickText(lang, {
+          en: 'Payment verified! Bharat Design Pro is now unlocked.',
+          hi: 'भुगतान सत्यापित हो गया! भारत डिज़ाइन प्रो अब अनलॉक हो गया है।',
+          bn: 'পেমেন্ট সফলভাবে ভেরিফাই হয়েছে! আপনার Bharat Design Pro আনলক হয়ে গেছে।',
+        })
+      );
+      clearPendingCallbackResult();
+    }
+  }, [
+    pendingCallbackResult,
+    isVerifiedActiveAccount,
+    plans,
+    lang,
+    recordCompletedSubscription,
+    markSubscriptionFailed,
+    clearPendingCallbackResult,
+  ]);
+
+  if (!isPricingOpen) return null;
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
   const digitsOnly = customerPhone.replace(/\D/g, '');
@@ -187,6 +277,7 @@ export const PricingModal: React.FC = () => {
       await triggerRazorpayCheckout({
         plan: selectedPlan,
         firebaseIdToken,
+        initiatedSubId,
         customerName: customerName || userProfile?.displayName || '',
         customerEmail: customerEmail || userProfile?.email || '',
         customerPhone,

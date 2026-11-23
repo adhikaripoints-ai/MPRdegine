@@ -10,6 +10,7 @@ import {
   Sparkles,
   Upload,
   QrCode,
+  Image as ImageIcon,
   Eye,
   EyeOff,
   Lock,
@@ -317,6 +318,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                     {layer.type === 'text' && <Type className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                     {layer.type === 'motif' && <Flower2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
                     {layer.type === 'shape' && <Square className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                    {layer.type === 'image' && <ImageIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                     {layer.type === 'qrcode' && <QrCode className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                     <span className="truncate max-w-[110px] font-medium">
                       {layer.type === 'text' ? (layer as TextLayer).text || 'Blank Text' : layer.name}

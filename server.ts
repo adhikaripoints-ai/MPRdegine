@@ -9,6 +9,7 @@ import {
   handleRazorpayStatus,
   handleCreateCheckout,
   handleVerifyPayment,
+  handleRazorpayCallbackRedirect,
 } from './shared/razorpayHandlers';
 
 dotenv.config();
@@ -20,6 +21,7 @@ const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 app.use(express.json({ limit: '30mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Simple in-memory rate limiter per IP (prevents abuse)
 const requestCounts = new Map<string, { count: number; resetTime: number }>();
@@ -440,6 +442,23 @@ app.post('/api/razorpay/create-checkout', async (req, res) => {
 app.post('/api/razorpay/verify', async (req, res) => {
   const result = await handleVerifyPayment(req.body || {}, process.env);
   return res.status(result.status).json(result.body);
+});
+
+app.post('/api/razorpay/callback', async (req, res) => {
+  const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+  const merged = { ...(req.query || {}), ...(req.body || {}) };
+  const { redirectUrl } = await handleRazorpayCallbackRedirect(merged, origin, process.env);
+  return res.redirect(303, redirectUrl);
+});
+
+app.get('/api/razorpay/callback', async (req, res) => {
+  const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+  const { redirectUrl } = await handleRazorpayCallbackRedirect(
+    (req.query || {}) as Record<string, unknown>,
+    origin,
+    process.env
+  );
+  return res.redirect(303, redirectUrl);
 });
 
 async function startServer() {

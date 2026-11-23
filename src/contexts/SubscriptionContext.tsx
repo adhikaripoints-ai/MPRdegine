@@ -28,6 +28,12 @@ export interface ProStatusData {
   token?: string;
 }
 
+export interface PendingCallbackResult {
+  type: 'success' | 'error';
+  proStatus?: ProStatusData;
+  message?: string;
+}
+
 interface SubscriptionContextValue {
   isPro: boolean;
   proStatus: ProStatusData;
@@ -47,6 +53,8 @@ interface SubscriptionContextValue {
   loadingCustomPlans: boolean;
   isPricingOpen: boolean;
   upgradeReason: string | null;
+  pendingCallbackResult: PendingCallbackResult | null;
+  clearPendingCallbackResult: () => void;
   openPricing: (reason?: string) => void;
   closePricing: () => void;
   activatePro: (status: ProStatusData) => void;
@@ -75,6 +83,9 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [loadingCustomPlans, setLoadingCustomPlans] = useState(true);
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
+  const [pendingCallbackResult, setPendingCallbackResult] = useState<PendingCallbackResult | null>(
+    null
+  );
 
   const refreshStatus = useCallback(async (verifyAuth = false) => {
     setLoadingStatus(true);
@@ -133,6 +144,49 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     refreshStatus();
   }, [refreshStatus]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.hash) return;
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (!rawHash.includes('razorpay_success=') && !rawHash.includes('razorpay_error=')) {
+      return;
+    }
+
+    const params = new URLSearchParams(rawHash);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+    if (params.get('razorpay_success') === '1') {
+      const token = params.get('token') || '';
+      const planId = params.get('planId') || 'pro_monthly';
+      const paymentId = params.get('paymentId') || '';
+      const referenceId = params.get('referenceId') || '';
+      const expiresAt = Number(params.get('expiresAt')) || Date.now() + 30 * 24 * 60 * 60 * 1000;
+
+      const status: ProStatusData = {
+        active: true,
+        planId,
+        paymentId,
+        referenceId,
+        expiresAt,
+        token,
+      };
+      setProStatus(status);
+      try {
+        getProStorage().setItem(PRO_STORAGE_KEY, JSON.stringify(status));
+      } catch {
+        // Ignore storage errors
+      }
+      setPendingCallbackResult({ type: 'success', proStatus: status });
+      setIsPricingOpen(true);
+      return;
+    }
+
+    const err = params.get('razorpay_error');
+    if (err) {
+      setPendingCallbackResult({ type: 'error', message: err });
+      setIsPricingOpen(true);
+    }
+  }, []);
 
   // Real-time listener for Admin-managed Custom Plans and Plan Display Mode
   useEffect(() => {
@@ -276,6 +330,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         loadingCustomPlans,
         isPricingOpen,
         upgradeReason,
+        pendingCallbackResult,
+        clearPendingCallbackResult: () => setPendingCallbackResult(null),
         openPricing,
         closePricing,
         activatePro,

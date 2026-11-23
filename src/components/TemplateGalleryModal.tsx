@@ -17,7 +17,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onSelectTemplate,
 }) => {
   const { lang } = useLanguage();
-  const [filter, setFilter] = useState<'all' | 'banner' | 'logo' | 'advertisement'>('all');
+  const [filter, setFilter] = useState<'all' | 'banner' | 'logo' | 'advertisement' | 'icard'>('all');
   const [langFilter, setLangFilter] = useState<'all' | AppLanguage>('all');
 
   if (!isOpen) return null;
@@ -111,6 +111,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               }`}
             >
               {pickText(lang, { en: 'Ads & Flyers', hi: 'विज्ञापन', bn: 'বিজ্ঞাপন' })}
+            </button>
+            <button
+              onClick={() => setFilter('icard')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                filter === 'icard' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {pickText(lang, { en: 'ID & ATM Cards', hi: 'आई-कार्ड व ATM', bn: 'আইডি ও ATM কার্ড' })}
             </button>
           </div>
 
