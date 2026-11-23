@@ -1,6 +1,7 @@
 export interface CloudflareEnv {
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
+  POLLINATIONS_API_KEY?: string;
   HF_TOKEN?: string;
   HUGGINGFACE_API_KEY?: string;
   RAZORPAY_KEY_ID?: string;

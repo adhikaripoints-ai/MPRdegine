@@ -7,6 +7,7 @@ export const onRequestGet = async ({ env }: CloudflarePagesContext) => {
       pollinations: {
         name: 'Pollinations Open-Source (FLUX.1 Schnell)',
         configured: true,
+        hasKey: Boolean(env.POLLINATIONS_API_KEY && env.POLLINATIONS_API_KEY.trim().length > 5),
         free: true,
         requiresKey: false,
       },

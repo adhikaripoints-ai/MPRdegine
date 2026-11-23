@@ -111,6 +111,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [modelInfo, setModelInfo] = useState<string | null>(null);
   const [providerConfig, setProviderConfig] = useState<any>(null);
 
@@ -118,7 +119,21 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     if (isOpen) {
       fetch('/api/config')
         .then((res) => res.json())
-        .then((data) => setProviderConfig(data.providers))
+        .then((data) => {
+          const providers = data?.providers;
+          setProviderConfig(providers);
+          if (providers) {
+            if (!providers.pollinations?.hasKey && providers.huggingface?.configured) {
+              setProvider('huggingface');
+            } else if (
+              !providers.pollinations?.hasKey &&
+              !providers.huggingface?.configured &&
+              providers.openai?.configured
+            ) {
+              setProvider('openai');
+            }
+          }
+        })
         .catch(() => null);
     }
   }, [isOpen]);
@@ -138,13 +153,46 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
   const currentRatioObj = ASPECT_RATIOS.find((r) => r.id === selectedRatio) || ASPECT_RATIOS[0];
 
+  const tryDirectBrowserPollinations = async (
+    cleanPrompt: string,
+    width: number,
+    height: number,
+    seed: number
+  ): Promise<string | null> => {
+    try {
+      const controller = new AbortController();
+      const tId = setTimeout(() => controller.abort(), 14000);
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
+        cleanPrompt
+      )}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&model=${model}&nologo=true&seed=${seed}`;
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(tId);
+      if (!res.ok) return null;
+      const cType = res.headers.get('content-type') || '';
+      if (!cType.startsWith('image/')) return null;
+      const blob = await res.blob();
+      if (blob.size < 500) return null;
+      return await new Promise<string | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return null;
+    }
+  };
+
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
 
     setLoading(true);
     setErrorMessage(null);
+    setErrorCode(null);
     setGeneratedImage(null);
     setModelInfo(null);
+
+    const seed = Math.floor(Math.random() * 999999);
 
     try {
       const response = await fetch('/api/generate-image', {
@@ -156,13 +204,33 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
           model,
           width: currentRatioObj.width,
           height: currentRatioObj.height,
-          seed: Math.floor(Math.random() * 999999),
+          seed,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
+        // If server IP received 402 from Pollinations, try user's own browser IP once before surfacing 402
+        if (
+          provider === 'pollinations' &&
+          (response.status === 402 || data.code === 'POLLINATIONS_PAYMENT_REQUIRED')
+        ) {
+          const browserDataUrl = await tryDirectBrowserPollinations(
+            prompt.trim(),
+            currentRatioObj.width,
+            currentRatioObj.height,
+            seed
+          );
+          if (browserDataUrl) {
+            setGeneratedImage(browserDataUrl);
+            setModelInfo(`Model: FLUX.1 (${model}) · Direct Browser Fetch`);
+            return;
+          }
+          setErrorCode('POLLINATIONS_PAYMENT_REQUIRED');
+        } else if (data.code) {
+          setErrorCode(data.code);
+        }
         throw new Error(data.error || 'Failed to generate image from model provider.');
       }
 
@@ -252,11 +320,19 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-white font-bold">FLUX.1 Schnell</span>
-                  <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                    100% Free
-                  </span>
+                  {providerConfig?.pollinations?.hasKey ? (
+                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                      Key Set
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                      Free Tier
+                    </span>
+                  )}
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">No API key required</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  {providerConfig?.pollinations?.hasKey ? 'POLLINATIONS_API_KEY' : 'Optional POLLINATIONS_API_KEY'}
+                </div>
               </button>
 
               <button
@@ -400,17 +476,46 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
                 </div>
               </div>
 
+              {provider === 'pollinations' &&
+                (errorCode === 'POLLINATIONS_PAYMENT_REQUIRED' || errorMessage.includes('402')) && (
+                  <div className="text-[11px] text-slate-300 bg-slate-950/80 p-3 rounded-lg border border-amber-500/30 space-y-1.5">
+                    <div className="font-semibold text-amber-300">
+                      {pickText(lang, {
+                        en: 'Why HTTP 402 Happened & Free 1-Minute Fix:',
+                        hi: 'HTTP 402 क्यों आया और मुफ़्त समाधान:',
+                        bn: 'HTTP 402 কেন দেখাচ্ছে ও ১ মিনিটে ফ্রি সমাধান:',
+                      })}
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      {pickText(lang, {
+                        en: 'Pollinations now blocks shared cloud servers without a key (HTTP 402). Add any ONE of these 100% FREE keys in Cloudflare Pages -> Settings -> Variables and Secrets (Production + Preview), then redeploy:',
+                        hi: 'Pollinations अब बिना कुंजी वाले क्लाउड अनुरोधों को 402 देता है। Cloudflare Pages -> Settings -> Variables and Secrets में नीचे दी गई कोई भी एक मुफ़्त कुंजी जोड़ें और फिर से डिप्लॉय करें:',
+                        bn: 'Pollinations ফ্রি সার্ভার এখন API Key ছাড়া ক্লাউড রিকোয়েস্টে 402 দিচ্ছে। নিচের যেকোনো একটি ১০০% ফ্রি Key Cloudflare Pages → Settings → Variables and Secrets (Production + Preview)-এ সেভ করে পুনরায় Deploy করুন:',
+                      })}
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-slate-300">
+                      <li>
+                        <strong className="text-emerald-300">HF_TOKEN</strong> — Hugging Face Free Token (huggingface.co/settings/tokens)
+                      </li>
+                      <li>
+                        <strong className="text-amber-300">POLLINATIONS_API_KEY</strong> — Free Pollinations Key (enter.pollinations.ai)
+                      </li>
+                    </ul>
+                  </div>
+                )}
+
               {provider === 'openai' && (
                 <div className="text-[11px] text-slate-300 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800 space-y-1">
                   <div className="font-semibold text-amber-300">OpenAI Authentication Notice</div>
                   <p className="text-slate-400">
-                    HTTP 401 occurs when OPENAI_API_KEY is missing, expired, or has no active billing. Switch to <strong>FLUX.1 Schnell (Free)</strong> above to generate immediately.
+                    HTTP 401 occurs when OPENAI_API_KEY is missing, expired, or has no active billing. Switch to <strong>FLUX.1 Schnell</strong> or <strong>Hugging Face</strong> above.
                   </p>
                   <button
                     type="button"
                     onClick={() => {
-                      setProvider('pollinations');
+                      setProvider(providerConfig?.huggingface?.configured ? 'huggingface' : 'pollinations');
                       setErrorMessage(null);
+                      setErrorCode(null);
                     }}
                     className="mt-1 px-2.5 py-1 bg-amber-500 text-slate-950 font-bold rounded text-[11px]"
                   >

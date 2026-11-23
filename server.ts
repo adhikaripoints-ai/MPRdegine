@@ -75,6 +75,7 @@ app.get('/api/config', (_req, res) => {
       pollinations: {
         name: 'Pollinations Open-Source (FLUX.1 Schnell)',
         configured: true,
+        hasKey: Boolean(process.env.POLLINATIONS_API_KEY && process.env.POLLINATIONS_API_KEY.trim().length > 5),
         free: true,
         requiresKey: false,
       },
@@ -300,23 +301,74 @@ app.post('/api/generate-image', async (req, res) => {
 
   // 3. FREE OPEN-SOURCE PROVIDER (Pollinations.ai / FLUX.1 & SDXL)
   // Default and 'auto' fallback path
+  const pollinationsKey = process.env.POLLINATIONS_API_KEY?.trim();
+  const hfTokenFallback = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY)?.trim();
+
   try {
     const pollinationsModel = model === 'turbo' ? 'turbo' : model === 'flux-realism' ? 'flux-realism' : 'flux';
     const encodedPrompt = encodeURIComponent(cleanPrompt);
-    const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${Math.min(safeWidth, 1280)}&height=${Math.min(safeHeight, 1280)}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`;
+    const w = Math.min(safeWidth, 1280);
+    const h = Math.min(safeHeight, 1280);
+    const pollinationsUrl = pollinationsKey
+      ? `https://gen.pollinations.ai/image/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`
+      : `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`;
+
+    const reqHeaders: Record<string, string> = {
+      'Accept': 'image/jpeg, image/png, image/webp, */*',
+      'User-Agent': 'BharatDesign/2.0',
+    };
+    if (pollinationsKey) {
+      reqHeaders['Authorization'] = `Bearer ${pollinationsKey}`;
+    }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 40000);
 
     const response = await fetch(pollinationsUrl, {
       signal: controller.signal,
-      headers: {
-        'Accept': 'image/jpeg, image/png, image/webp, */*',
-        'User-Agent': 'BharatDesign/2.0',
-      },
+      headers: reqHeaders,
     });
 
     clearTimeout(timeout);
+
+    if (response.status === 402 || response.status === 401 || response.status === 403) {
+      if (hfTokenFallback) {
+        try {
+          const hfRes = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${hfTokenFallback}`,
+              'Content-Type': 'application/json',
+              'Accept': 'image/jpeg, image/png',
+            },
+            body: JSON.stringify({
+              inputs: cleanPrompt,
+              parameters: { width: Math.min(safeWidth, 1024), height: Math.min(safeHeight, 1024), seed: currentSeed },
+            }),
+          });
+          if (hfRes.ok) {
+            const hfBuf = await hfRes.arrayBuffer();
+            const hfType = hfRes.headers.get('content-type') || 'image/jpeg';
+            return res.json({
+              success: true,
+              imageUrl: `data:${hfType};base64,${Buffer.from(hfBuf).toString('base64')}`,
+              provider: 'Hugging Face (Auto-Fallback)',
+              modelUsed: 'black-forest-labs/FLUX.1-schnell',
+              dimensions: { width: safeWidth, height: safeHeight },
+              seed: currentSeed,
+            });
+          }
+        } catch {
+          // continue to 402 error message
+        }
+      }
+      return res.status(402).json({
+        success: false,
+        error:
+          'Pollinations blocked anonymous cloud requests (HTTP 402: Payment Required). Add a FREE HF_TOKEN (huggingface.co/settings/tokens) or FREE POLLINATIONS_API_KEY (enter.pollinations.ai) in Environment Secrets.',
+        code: 'POLLINATIONS_PAYMENT_REQUIRED',
+      });
+    }
 
     if (!response.ok) {
       throw new Error(`Open-source provider returned status ${response.status}: ${response.statusText}`);
@@ -338,7 +390,7 @@ app.post('/api/generate-image', async (req, res) => {
     return res.json({
       success: true,
       imageUrl: dataUrl,
-      provider: 'Pollinations.ai (Free Open-Source)',
+      provider: pollinationsKey ? 'Pollinations.ai (FLUX.1)' : 'Pollinations.ai (Free Open-Source)',
       modelUsed: `FLUX.1 (${pollinationsModel})`,
       dimensions: { width: safeWidth, height: safeHeight },
       seed: currentSeed,
