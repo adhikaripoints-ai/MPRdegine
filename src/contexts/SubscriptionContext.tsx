@@ -34,6 +34,10 @@ interface SubscriptionContextValue {
   razorpayConfigured: boolean;
   hasRazorpayKeyId: boolean;
   hasRazorpayKeySecret: boolean;
+  razorpayKeyFormatValid: boolean;
+  razorpayKeyHint: string | null;
+  razorpayAuthStatus: 'unchecked' | 'valid' | 'invalid' | 'error';
+  razorpayAuthMessage: string | null;
   razorpayMode: 'live' | 'test' | 'unconfigured';
   subscriptionsEnabled: boolean;
   plans: SubscriptionPlan[];
@@ -47,7 +51,7 @@ interface SubscriptionContextValue {
   closePricing: () => void;
   activatePro: (status: ProStatusData) => void;
   clearProSession: () => void;
-  refreshStatus: () => Promise<void>;
+  refreshStatus: (verifyAuth?: boolean) => Promise<void>;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
@@ -58,6 +62,10 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [razorpayConfigured, setRazorpayConfigured] = useState(false);
   const [hasRazorpayKeyId, setHasRazorpayKeyId] = useState(false);
   const [hasRazorpayKeySecret, setHasRazorpayKeySecret] = useState(false);
+  const [razorpayKeyFormatValid, setRazorpayKeyFormatValid] = useState(false);
+  const [razorpayKeyHint, setRazorpayKeyHint] = useState<string | null>(null);
+  const [razorpayAuthStatus, setRazorpayAuthStatus] = useState<'unchecked' | 'valid' | 'invalid' | 'error'>('unchecked');
+  const [razorpayAuthMessage, setRazorpayAuthMessage] = useState<string | null>(null);
   const [razorpayMode, setRazorpayMode] = useState<'live' | 'test' | 'unconfigured'>('unconfigured');
   const [subscriptionsEnabled, setSubscriptionsEnabled] = useState(false);
   const [defaultPlans, setDefaultPlans] = useState<SubscriptionPlan[]>(SUBSCRIPTION_PLANS);
@@ -68,15 +76,21 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
 
-  const refreshStatus = useCallback(async () => {
+  const refreshStatus = useCallback(async (verifyAuth = false) => {
     setLoadingStatus(true);
     try {
-      const res = await fetch('/api/razorpay/status');
+      const res = await fetch(verifyAuth ? '/api/razorpay/status?verify=1' : '/api/razorpay/status');
       if (res.ok) {
         const data = await res.json();
         setRazorpayConfigured(Boolean(data.configured));
         setHasRazorpayKeyId(Boolean(data.hasKeyId));
         setHasRazorpayKeySecret(Boolean(data.hasKeySecret));
+        setRazorpayKeyFormatValid(Boolean(data.keyFormatValid));
+        setRazorpayKeyHint(typeof data.keyIdHint === 'string' ? data.keyIdHint : null);
+        if (data.authStatus) {
+          setRazorpayAuthStatus(data.authStatus);
+        }
+        setRazorpayAuthMessage(typeof data.authMessage === 'string' ? data.authMessage : null);
         setRazorpayMode(data.mode || 'unconfigured');
         setSubscriptionsEnabled(Boolean(data.subscriptionsEnabled));
         if (Array.isArray(data.plans) && data.plans.length > 0) {
@@ -249,6 +263,10 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         razorpayConfigured,
         hasRazorpayKeyId,
         hasRazorpayKeySecret,
+        razorpayKeyFormatValid,
+        razorpayKeyHint,
+        razorpayAuthStatus,
+        razorpayAuthMessage,
         razorpayMode,
         subscriptionsEnabled,
         plans,

@@ -31,6 +31,10 @@ export const PricingModal: React.FC = () => {
     razorpayConfigured,
     hasRazorpayKeyId,
     hasRazorpayKeySecret,
+    razorpayKeyFormatValid,
+    razorpayKeyHint,
+    razorpayAuthStatus,
+    razorpayAuthMessage,
     razorpayMode,
     plans,
     isPricingOpen,
@@ -79,6 +83,12 @@ export const PricingModal: React.FC = () => {
     }
   }, [userProfile, firebaseUser]);
 
+  useEffect(() => {
+    if (isPricingOpen) {
+      void refreshStatus(true);
+    }
+  }, [isPricingOpen, refreshStatus]);
+
   if (!isPricingOpen) return null;
 
   const isVerifiedActiveAccount = Boolean(
@@ -91,7 +101,8 @@ export const PricingModal: React.FC = () => {
 
   const handleRecheckStatus = async () => {
     setRecheckingKeys(true);
-    await refreshStatus();
+    setErrorMsg(null);
+    await refreshStatus(true);
     setRecheckingKeys(false);
   };
 
@@ -100,7 +111,7 @@ export const PricingModal: React.FC = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!razorpayConfigured) {
+    if (!razorpayConfigured || razorpayAuthStatus === 'invalid') {
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
       const isCloudflare = host.includes('pages.dev');
       const missingList = [
@@ -109,19 +120,30 @@ export const PricingModal: React.FC = () => {
       ]
         .filter(Boolean)
         .join(' & ');
-      setErrorMsg(
-        isCloudflare
-          ? pickText(lang, {
-              en: `Missing on Cloudflare server: ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}. Ensure they are saved under Settings -> Variables and Secrets (Production + Preview) and redeploy after removing wrangler.toml.`,
-              hi: `Cloudflare सर्वर पर ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} नहीं मिला। Settings -> Variables and Secrets (Production + Preview) में सेव करके Retry Deployment करें।`,
-              bn: `Cloudflare সার্ভারে এই key-টি পাওয়া যায়নি: ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}। Cloudflare Pages -> Settings -> Variables and Secrets (Production এবং Preview)-এ সেভ করে আবার Deploy/Retry করুন।`,
-            })
-          : pickText(lang, {
-              en: `Missing on this server (${host}): ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}. Test on your Cloudflare site (mprdegine.pages.dev) or add the keys in server Secrets.`,
-              hi: `इस सर्वर पर ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} सेट नहीं हैं। लाइव भुगतान के लिए अपनी Cloudflare साइट खोलें या Secrets में कुंजियाँ जोड़ें।`,
-              bn: `এই প্রিভিউ সার্ভারে ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} সেট করা নেই। লাইভ পেমেন্টের জন্য আপনার Cloudflare সাইট (mprdegine.pages.dev) ব্যবহার করুন অথবা Secrets-এ Key যোগ করুন।`,
-            })
-      );
+
+      if (razorpayConfigured && razorpayAuthStatus === 'invalid') {
+        setErrorMsg(
+          pickText(lang, {
+            en: `Razorpay rejected your server keys${razorpayKeyHint ? ` (${razorpayKeyHint})` : ''}: ${razorpayAuthMessage || 'Invalid Key ID or Secret (HTTP 401)'}. Check Razorpay Dashboard -> Account & Settings -> API Keys and update Cloudflare Variables.`,
+            hi: `Razorpay ने आपकी सर्वर कुंजियाँ अस्वीकार कर दीं: ${razorpayAuthMessage || 'गलत Key ID या Secret'}। Razorpay Dashboard से नई कुंजियाँ कॉपी करके Cloudflare में अपडेट करें।`,
+            bn: `আপনার সার্ভারে সেভ করা Razorpay Key ID বা Key Secret-টি Razorpay গ্রহণ করেনি (${razorpayAuthMessage || 'ভুল Key বা Secret'})। Razorpay Dashboard -> Account & Settings -> API Keys থেকে সঠিক Key ID ও Secret কপি করে Cloudflare-এ সেভ করুন।`,
+          })
+        );
+      } else {
+        setErrorMsg(
+          isCloudflare
+            ? pickText(lang, {
+                en: `Missing on Cloudflare server: ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}. Ensure they are saved under Settings -> Variables and Secrets (Production + Preview) and push latest code to GitHub.`,
+                hi: `Cloudflare सर्वर पर ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} नहीं मिला। Settings -> Variables and Secrets (Production + Preview) में सेव करें और नया कोड डिप्लॉय करें।`,
+                bn: `Cloudflare সার্ভারে এই key-টি পাওয়া যায়নি: ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}। Cloudflare Pages -> Settings -> Variables and Secrets (Production ও Preview)-এ সেভ করে নতুন কোড GitHub থেকে Deploy করুন।`,
+              })
+            : pickText(lang, {
+                en: `Missing on this server (${host}): ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'}. Test on your Cloudflare site (mprdegine.pages.dev) or add the keys in server Secrets.`,
+                hi: `इस सर्वर पर ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} सेट नहीं हैं। लाइव भुगतान के लिए अपनी Cloudflare साइट खोलें या Secrets में कुंजियाँ जोड़ें।`,
+                bn: `এই প্রিভিউ সার্ভারে ${missingList || 'RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET'} সেট করা নেই। লাইভ পেমেন্টের জন্য আপনার Cloudflare সাইট (mprdegine.pages.dev) ব্যবহার করুন অথবা Secrets-এ Key যোগ করুন।`,
+              })
+        );
+      }
       bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -224,7 +246,7 @@ export const PricingModal: React.FC = () => {
                     bn: 'ভারত ডিজাইন প্রো (Pro)',
                   })}
                 </h2>
-                {razorpayConfigured ? (
+                {razorpayConfigured && razorpayAuthStatus !== 'invalid' ? (
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                       razorpayMode === 'live'
@@ -232,7 +254,17 @@ export const PricingModal: React.FC = () => {
                         : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                     }`}
                   >
-                    {razorpayMode === 'live' ? 'Razorpay Live Ready ✓' : 'Razorpay Test Mode Ready ✓'}
+                    {razorpayAuthStatus === 'valid'
+                      ? razorpayMode === 'live'
+                        ? 'Razorpay Live Verified ✓'
+                        : 'Razorpay Test Verified ✓'
+                      : razorpayMode === 'live'
+                      ? 'Razorpay Live Ready ✓'
+                      : 'Razorpay Test Mode Ready ✓'}
+                  </span>
+                ) : razorpayConfigured && razorpayAuthStatus === 'invalid' ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-rose-500/15 border-rose-500/40 text-rose-300">
+                    Invalid Razorpay Keys ✗
                   </span>
                 ) : (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-rose-500/15 border-rose-500/40 text-rose-300">
@@ -667,25 +699,48 @@ export const PricingModal: React.FC = () => {
             </div>
           )}
 
-          {!razorpayConfigured && (
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          {(!razorpayConfigured || razorpayAuthStatus === 'invalid') && (
+            <div
+              className={`p-3.5 rounded-2xl border text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                razorpayAuthStatus === 'invalid' && razorpayConfigured
+                  ? 'bg-rose-500/10 border-rose-500/40 text-rose-100'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-100'
+              }`}
+            >
               <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <AlertCircle
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${
+                    razorpayAuthStatus === 'invalid' && razorpayConfigured
+                      ? 'text-rose-400'
+                      : 'text-amber-400'
+                  }`}
+                />
                 <div className="space-y-1">
                   <div>
-                    {pickText(lang, {
-                      en: 'Razorpay API keys are not active on this server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Cloudflare Pages (Production & Preview) or AI Studio Secrets, then redeploy.',
-                      hi: 'इस सर्वर पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages (Production और Preview) या AI Studio Secrets में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET जोड़कर Redeploy करें।',
-                      bn: 'এই সার্ভারে এখনো Razorpay Key চালু নেই। Cloudflare Pages-এর Variables and Secrets (Production এবং Preview) অথবা AI Studio Secrets-এ RAZORPAY_KEY_ID এবং RAZORPAY_KEY_SECRET সেভ করে Retry deployment করুন।',
-                    })}
+                    {razorpayConfigured && razorpayAuthStatus === 'invalid'
+                      ? pickText(lang, {
+                          en: `Server detected keys, but Razorpay rejected them: ${razorpayAuthMessage || 'Invalid Key ID or Secret'}. Double-check for typos or regenerate keys in Razorpay Dashboard.`,
+                          hi: `सर्वर पर कुंजियाँ मिलीं, पर Razorpay ने उन्हें अस्वीकार किया: ${razorpayAuthMessage || 'गलत Key ID या Secret'}।`,
+                          bn: `সার্ভারে Key পাওয়া গেছে, কিন্তু Razorpay সেগুলো গ্রহণ করেনি: ${razorpayAuthMessage || 'Key ID বা Secret ভুল'}। Razorpay Dashboard থেকে আবার কপি করে সেভ করুন।`,
+                        })
+                      : pickText(lang, {
+                          en: 'Razorpay API keys are not active on this server yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Cloudflare Pages (Production & Preview) or AI Studio Secrets, then deploy latest code.',
+                          hi: 'इस सर्वर पर Razorpay कुंजियाँ सक्रिय नहीं हैं। Cloudflare Pages (Production और Preview) या AI Studio Secrets में RAZORPAY_KEY_ID और RAZORPAY_KEY_SECRET जोड़कर नया कोड डिप्लॉय करें।',
+                          bn: 'এই সার্ভারে এখনো Razorpay Key চালু নেই। Cloudflare Pages -> Settings -> Variables and Secrets (Production ও Preview)-এ RAZORPAY_KEY_ID ও RAZORPAY_KEY_SECRET সেভ করে নতুন কোড GitHub থেকে Deploy করুন।',
+                        })}
                   </div>
-                  <div className="flex items-center gap-3 font-mono text-[10px]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px]">
                     <span className={hasRazorpayKeyId ? 'text-emerald-300' : 'text-rose-300'}>
-                      RAZORPAY_KEY_ID: {hasRazorpayKeyId ? 'Detected ✓' : 'Missing ✗'}
+                      RAZORPAY_KEY_ID: {hasRazorpayKeyId ? `Detected ✓${razorpayKeyHint ? ` (${razorpayKeyHint})` : ''}` : 'Missing ✗'}
                     </span>
                     <span className={hasRazorpayKeySecret ? 'text-emerald-300' : 'text-rose-300'}>
                       RAZORPAY_KEY_SECRET: {hasRazorpayKeySecret ? 'Detected ✓' : 'Missing ✗'}
                     </span>
+                    {hasRazorpayKeyId && (
+                      <span className={razorpayKeyFormatValid ? 'text-emerald-300' : 'text-rose-300'}>
+                        Format: {razorpayKeyFormatValid ? 'Valid ✓' : 'Invalid (must start with rzp_live_ or rzp_test_)'}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -696,7 +751,7 @@ export const PricingModal: React.FC = () => {
                 className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-bold text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <RefreshCw className={`w-3 h-3 ${recheckingKeys ? 'animate-spin' : ''}`} />
-                <span>Recheck</span>
+                <span>Verify Keys</span>
               </button>
             </div>
           )}

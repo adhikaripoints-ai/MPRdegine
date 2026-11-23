@@ -426,8 +426,9 @@ Return ONLY raw JSON, no markdown formatting.`;
 /**
  * Razorpay Subscription & Pro Membership API routes
  */
-app.get('/api/razorpay/status', (_req, res) => {
-  const result = handleRazorpayStatus(process.env);
+app.get('/api/razorpay/status', async (req, res) => {
+  const verifyAuth = req.query.verify === '1';
+  const result = await handleRazorpayStatus(process.env, { verifyAuth });
   return res.status(result.status).json(result.body);
 });
 

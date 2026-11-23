@@ -28,11 +28,20 @@ async function resolveAuthoritativePlan(planId: string): Promise<SubscriptionPla
   return getPlanById(planId);
 }
 
-export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
+export interface StatusCheckOptions {
+  verifyAuth?: boolean;
+}
+
+export async function handleRazorpayStatus(
+  env: RazorpayEnvConfig,
+  options: StatusCheckOptions = {}
+): Promise<HandlerResult> {
   const keyId = (env.RAZORPAY_KEY_ID || env.VITE_RAZORPAY_KEY_ID || '').trim();
   const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
   const hasKeyId = keyId.length > 5;
   const hasKeySecret = keySecret.length > 5;
+  const keyFormatValid = hasKeyId ? /^rzp_(live|test)_[A-Za-z0-9]+$/.test(keyId) : false;
+  const keyIdHint = hasKeyId ? `${keyId.slice(0, 14)}${keyId.length > 14 ? '...' : ''}` : null;
   const configured = Boolean(hasKeyId && hasKeySecret);
   const mode = !configured
     ? 'unconfigured'
@@ -44,6 +53,51 @@ export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
     env.RAZORPAY_PLAN_ID_MONTHLY?.trim() || env.RAZORPAY_PLAN_ID_YEARLY?.trim()
   );
 
+  let authStatus: 'unchecked' | 'valid' | 'invalid' | 'error' = 'unchecked';
+  let authMessage: string | null = null;
+
+  if (options.verifyAuth) {
+    if (!configured) {
+      authStatus = 'invalid';
+      authMessage = !hasKeyId && !hasKeySecret
+        ? 'Both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are missing on this server.'
+        : !hasKeyId
+        ? 'RAZORPAY_KEY_ID is missing on this server.'
+        : 'RAZORPAY_KEY_SECRET is missing on this server.';
+    } else if (!keyFormatValid) {
+      authStatus = 'invalid';
+      authMessage =
+        'RAZORPAY_KEY_ID format looks wrong (must start with rzp_live_ or rzp_test_ without spaces). Check if Key ID and Key Secret were swapped.';
+    } else {
+      try {
+        const res = await fetch('https://api.razorpay.com/v1/orders?count=1', {
+          method: 'GET',
+          headers: {
+            Authorization: basicAuthHeader(keyId, keySecret),
+          },
+        });
+        if (res.ok) {
+          authStatus = 'valid';
+          authMessage =
+            mode === 'live'
+              ? 'Razorpay accepted your Live Key ID & Secret.'
+              : 'Razorpay accepted your Test Key ID & Secret.';
+        } else {
+          const errBody: any = await res.json().catch(() => ({}));
+          authStatus = res.status === 401 || res.status === 403 ? 'invalid' : 'error';
+          authMessage =
+            errBody?.error?.description ||
+            (res.status === 401
+              ? 'Razorpay rejected this Key ID or Key Secret (HTTP 401). Please regenerate/copy both again from Razorpay Dashboard.'
+              : `Razorpay returned HTTP ${res.status}.`);
+        }
+      } catch (err: any) {
+        authStatus = 'error';
+        authMessage = err?.message || 'Could not reach Razorpay servers to verify keys.';
+      }
+    }
+  }
+
   return {
     status: 200,
     body: {
@@ -51,6 +105,10 @@ export function handleRazorpayStatus(env: RazorpayEnvConfig): HandlerResult {
       configured,
       hasKeyId,
       hasKeySecret,
+      keyFormatValid,
+      keyIdHint,
+      authStatus,
+      authMessage,
       mode,
       keyId: configured ? keyId : null,
       subscriptionsEnabled,
