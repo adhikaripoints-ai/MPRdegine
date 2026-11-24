@@ -104,7 +104,6 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const [prompt, setPrompt] = useState('');
-  const [provider, setProvider] = useState<'auto' | 'openai' | 'huggingface'>('auto');
   const [model] = useState<'flux' | 'flux-realism' | 'turbo'>('flux');
   const [selectedRatio, setSelectedRatio] = useState('1:1');
   const [loading, setLoading] = useState(false);
@@ -113,20 +112,6 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [modelInfo, setModelInfo] = useState<string | null>(null);
-  const [providerConfig, setProviderConfig] = useState<any>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      fetch('/api/config')
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.providers) {
-            setProviderConfig(data.providers);
-          }
-        })
-        .catch(() => null);
-    }
-  }, [isOpen]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval>;
@@ -155,12 +140,12 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     jobId: string,
     initialQueue: number,
     initialWait: number
-  ): Promise<{ imageUrl: string; modelUsed: string } | null> => {
+  ): Promise<{ imageUrl: string } | null> => {
     setStatusNotice(
       pickText(lang, {
-        en: `Community GPU rendering... (Queue #${initialQueue}, ~${initialWait}s)`,
-        hi: `कम्युनिटी GPU इमेज बना रहा है... (कतार #${initialQueue}, ~${initialWait}s)`,
-        bn: `ফ্রি কমিউনিটি GPU ছবি তৈরি করছে... (কিউ #${initialQueue}, ~${initialWait} সে.)`,
+        en: `Bharat AI rendering... (Queue #${initialQueue}, ~${initialWait}s)`,
+        hi: `भारत AI इमेज बना रहा है... (कतार #${initialQueue}, ~${initialWait}s)`,
+        bn: `ভারত AI ছবি তৈরি করছে... (কিউ #${initialQueue}, ~${initialWait} সে.)`,
       })
     );
 
@@ -172,15 +157,15 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         const stData: any = await res.json().catch(() => null);
         if (!stData) continue;
         if (stData.faulted) {
-          throw new Error('Community GPU worker faulted. Please try again.');
+          throw new Error('AI Studio worker was interrupted. Please try again.');
         }
 
         if (typeof stData.queue_position === 'number' && !stData.done) {
           setStatusNotice(
             pickText(lang, {
-              en: `Community GPU rendering... (Queue #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
-              hi: `कम्युनिटी GPU इमेज बना रहा है... (कतार #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
-              bn: `ফ্রি কমিউনিটি GPU ছবি তৈরি করছে... (কিউ #${stData.queue_position}, ~${stData.wait_time ?? 10} সে.)`,
+              en: `Bharat AI rendering... (Queue #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
+              hi: `भारत AI इमेज बना रहा है... (कतार #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
+              bn: `ভারত AI ছবি তৈরি করছে... (কিউ #${stData.queue_position}, ~${stData.wait_time ?? 10} সে.)`,
             })
           );
         }
@@ -193,18 +178,14 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
             const blob = await imgRes.blob();
             const dataUrl = await blobToDataUrl(blob);
             if (!dataUrl) throw new Error('Failed to read generated image.');
-            return {
-              imageUrl: dataUrl,
-              modelUsed: stData.generations[0].model || 'Community SDXL/SD',
-            };
+            return { imageUrl: dataUrl };
           }
           return {
             imageUrl: genImg.startsWith('data:') ? genImg : `data:image/webp;base64,${genImg}`,
-            modelUsed: stData.generations[0].model || 'Community SDXL/SD',
           };
         }
       } catch (err: any) {
-        if (err?.message?.includes('faulted')) throw err;
+        if (err?.message?.includes('interrupted')) throw err;
       }
     }
     return null;
@@ -214,7 +195,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     cleanPrompt: string,
     width: number,
     height: number
-  ): Promise<{ imageUrl: string; modelUsed: string }> => {
+  ): Promise<{ imageUrl: string }> => {
     let hordeW = 512;
     let hordeH = 512;
     if (width > height * 1.3) {
@@ -233,9 +214,9 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
     setStatusNotice(
       pickText(lang, {
-        en: 'Connecting via your browser to Free Community GPU...',
-        hi: 'सीधे ब्राउज़र से मुफ़्त कम्युनिटी GPU से जुड़ रहे हैं...',
-        bn: 'সরাসরি আপনার ব্রাউজার দিয়ে ফ্রি কমিউনিটি GPU-তে যুক্ত হচ্ছে...',
+        en: 'Connecting to Bharat AI Studio engine...',
+        hi: 'भारत AI स्टूडियो इंजन से जुड़ रहे हैं...',
+        bn: 'ভারত AI স্টুডিও ইঞ্জিনের সাথে যুক্ত হচ্ছে...',
       })
     );
 
@@ -257,16 +238,22 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
     const submitJson: any = await submitRes.json().catch(() => null);
     if (!submitRes.ok || !submitJson?.id) {
-      throw new Error(submitJson?.message || `Community GPU returned status ${submitRes.status}`);
+      throw new Error(
+        pickText(lang, {
+          en: 'AI Studio is temporarily busy. Please try again in a few seconds.',
+          hi: 'AI स्टूडियो अभी व्यस्त है। कृपया कुछ सेकंड बाद पुनः प्रयास करें।',
+          bn: 'AI স্টুডিও এখন সাময়িকভাবে ব্যস্ত আছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
+        })
+      );
     }
 
     const res = await pollAiHordeFromBrowser(submitJson.id, 1, 15);
     if (!res) {
       throw new Error(
         pickText(lang, {
-          en: 'Community GPU queue took longer than expected. Please try again, or bind Cloudflare Workers AI ("AI") for instant 3-second generation.',
-          hi: 'कम्युनिटी GPU कतार व्यस्त है। पुनः प्रयास करें या तुरंत इमेज के लिए Cloudflare Workers AI ("AI") जोड़ें।',
-          bn: 'কমিউনিটি GPU এখন একটু ব্যস্ত আছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা ৩ সেকেন্ডে ছবি পেতে Cloudflare-এ Workers AI ("AI") যোগ করুন।',
+          en: 'Image generation queue took longer than expected. Please try again in a few seconds.',
+          hi: 'इमेज बनाने में सामान्य से अधिक समय लग रहा है। कृपया कुछ सेकंड बाद पुनः प्रयास करें।',
+          bn: 'ছবি তৈরি হতে কিছুটা বেশি সময় লাগছে। অনুগ্রহ করে কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
         })
       );
     }
@@ -290,7 +277,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          provider,
+          provider: 'auto',
           model,
           width: currentRatioObj.width,
           height: currentRatioObj.height,
@@ -308,39 +295,46 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         );
         if (hordeResult) {
           setGeneratedImage(hordeResult.imageUrl);
-          setModelInfo(`Model: ${hordeResult.modelUsed} · AI Horde Community (100% Free)`);
+          setModelInfo('Bharat AI Studio · HD Render');
           return;
         }
         throw new Error(
           pickText(lang, {
-            en: 'Free Community GPU queue is currently busy. Please click Generate again in a few seconds.',
-            hi: 'मुफ़्त कम्युनिटी GPU अभी व्यस्त है। कृपया कुछ सेकंड बाद फिर से प्रयास करें।',
-            bn: 'ফ্রি কমিউনিটি GPU এখন ব্যস্ত আছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
+            en: 'AI Studio queue is currently busy. Please click Generate again in a few seconds.',
+            hi: 'AI स्टूडियो अभी व्यस्त है। कृपया कुछ सेकंड बाद फिर से प्रयास करें।',
+            bn: 'AI স্টুডিও এখন ব্যস্ত আছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
           })
         );
       }
 
       if (!response.ok || !data.success) {
-        // Cloud server IPs (Cloudflare / Cloud Run) can hit AI Horde IP abuse timeouts.
-        // Automatically retry directly from the user's own browser IP!
-        if (provider === 'auto') {
-          const browserResult = await submitAndPollBrowserAiHorde(
-            prompt.trim(),
-            currentRatioObj.width,
-            currentRatioObj.height
-          );
-          setGeneratedImage(browserResult.imageUrl);
-          setModelInfo(`Model: ${browserResult.modelUsed} · AI Horde (Browser Direct Free)`);
-          return;
-        }
-        throw new Error(data.error || 'Failed to generate image from model provider.');
+        const browserResult = await submitAndPollBrowserAiHorde(
+          prompt.trim(),
+          currentRatioObj.width,
+          currentRatioObj.height
+        );
+        setGeneratedImage(browserResult.imageUrl);
+        setModelInfo('Bharat AI Studio · HD Render');
+        return;
       }
 
       setGeneratedImage(data.imageUrl);
-      setModelInfo(`Model: ${data.modelUsed} · ${data.provider}`);
+      setModelInfo('Bharat AI Studio · HD Render');
     } catch (err: any) {
-      console.error('Image generation error:', err);
-      setErrorMessage(err.message || 'Generation failed. No fake image was generated.');
+      const rawMsg = String(err?.message || '');
+      const hasInternalWords =
+        /openai|hugging|hf_token|openai_api_key|workers ai|horde|stablehorde|flux|sdxl|api key|cloudflare/i.test(
+          rawMsg
+        );
+      setErrorMessage(
+        hasInternalWords || !rawMsg
+          ? pickText(lang, {
+              en: 'AI Studio is temporarily busy. Please try again in a few seconds or use our curated offline templates.',
+              hi: 'AI स्टूडियो अभी व्यस्त है। कृपया कुछ सेकंड बाद फिर प्रयास करें या ऑफ़लाइन टेम्पलेट चुनें।',
+              bn: 'AI স্টুডিও সাময়িকভাবে ব্যস্ত আছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন অথবা অফলাইন টেমপ্লেট ব্যবহার করুন।',
+            })
+          : rawMsg
+      );
     } finally {
       setStatusNotice(null);
       setLoading(false);
@@ -361,31 +355,25 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-950/60">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+        <div className="flex items-start sm:items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-800 bg-slate-950/60 gap-2.5">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4 text-amber-400" />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
-                <span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm font-bold text-white leading-snug">
                   {pickText(lang, {
                     en: 'AI Photo & Backdrop Generator',
                     hi: 'AI फ़ोटो और इमेज जनरेटर',
                     bn: 'AI ফটো ও ইমেজ জেনারেটর',
                   })}
+                </h2>
+                <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded whitespace-nowrap">
+                  Bharat AI Studio
                 </span>
-                <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                  {provider === 'auto'
-                    ? providerConfig?.cloudflareAi?.configured
-                      ? 'Workers AI (Free FLUX.1)'
-                      : '100% Free AI (Zero Key)'
-                    : provider === 'openai'
-                    ? 'OpenAI DALL-E-3'
-                    : 'Hugging Face'}
-                </span>
-              </h2>
-              <p className="text-xs text-slate-400">
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
                 {pickText(lang, {
                   en: 'Generate real AI images with prompt presets & aspect ratio options.',
                   hi: 'प्रॉम्प्ट प्रीसेट व साइज विकल्पों के साथ असली AI इमेज बनाएँ।',
@@ -396,7 +384,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors"
+            className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -404,79 +392,6 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1 text-xs">
-          {/* Provider Selection */}
-          <div className="space-y-1.5">
-            <label className="font-semibold text-slate-200">
-              {pickText(lang, {
-                en: 'Image Generation Provider',
-                hi: 'इमेज जनरेशन प्रदाता (AI Provider)',
-                bn: 'ইমেজ জেনারেশন প্রোভাইডার',
-              })}
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setProvider('auto')}
-                className={`p-2.5 rounded-xl border text-left transition-colors ${
-                  provider === 'auto'
-                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-white font-bold">Free AI Studio</span>
-                  <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                    100% Free
-                  </span>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  {providerConfig?.cloudflareAi?.configured
-                    ? 'Cloudflare Workers AI Active'
-                    : 'Zero Key · Community AI'}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setProvider('openai')}
-                className={`p-2.5 rounded-xl border text-left transition-colors ${
-                  provider === 'openai'
-                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-white font-bold">OpenAI DALL-E-3</span>
-                  {providerConfig?.openai?.configured ? (
-                    <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">Key Set</span>
-                  ) : (
-                    <span className="text-[10px] text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">Needs Key</span>
-                  )}
-                </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">OPENAI_API_KEY</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setProvider('huggingface')}
-                className={`p-2.5 rounded-xl border text-left transition-colors ${
-                  provider === 'huggingface'
-                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-white font-bold">Hugging Face</span>
-                  {providerConfig?.huggingface?.configured ? (
-                    <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">Token Set</span>
-                  ) : (
-                    <span className="text-[10px] text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">Needs Token</span>
-                  )}
-                </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">HF_TOKEN secret</div>
-              </button>
-            </div>
-          </div>
 
           {/* Prompt Input */}
           <div className="space-y-1.5">
@@ -514,7 +429,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
                 bn: 'ইমেজ সাইজ ও রেশিও',
               })}
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
               {ASPECT_RATIOS.map((r) => (
                 <button
                   key={r.id}
@@ -568,70 +483,14 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
                 <div className="leading-relaxed">
                   <span className="font-bold block text-rose-200 mb-0.5">
                     {pickText(lang, {
-                      en: 'API Diagnostic Notice',
-                      hi: 'API त्रुटि सूचना',
-                      bn: 'API ডায়াগনস্টিক নোটিশ',
+                      en: 'Generation Notice',
+                      hi: 'इमेज निर्माण सूचना',
+                      bn: 'ছবি তৈরির তথ্য',
                     })}
                   </span>
                   {errorMessage}
                 </div>
               </div>
-
-              {provider === 'huggingface' && (
-                <div className="text-[11px] text-slate-300 bg-slate-950/80 p-3 rounded-lg border border-amber-500/30 space-y-1.5">
-                  <div className="font-semibold text-amber-300">
-                    {pickText(lang, {
-                      en: 'Hugging Face Free Credits Exhausted / Required',
-                      hi: 'Hugging Face मुफ़्त क्रेडिट समाप्त',
-                      bn: 'Hugging Face ফ্রি ক্রেডিট শেষ বা পেইড ক্রেডিট চাইছে',
-                    })}
-                  </div>
-                  <p className="text-slate-300 leading-relaxed">
-                    {pickText(lang, {
-                      en: 'Hugging Face Inference Providers only include minimal free credits per month. Switch to Free AI Studio (100% Free, Zero Credits Needed) below:',
-                      hi: 'Hugging Face के मुफ़्त मासिक क्रेडिट सीमित हैं। बिना क्रेडिट के मुफ़्त इमेज बनाने के लिए Free AI Studio पर स्विच करें:',
-                      bn: 'Hugging Face-এ ফ্রি মাসিক ক্রেডিট খুব কম থাকে। কোনো ক্রেডিট ছাড়াই ১০০% ফ্রি-তে ছবি বানাতে নিচের বাটনে ক্লিক করে Free AI Studio-তে যান:',
-                    })}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProvider('auto');
-                      setErrorMessage(null);
-                    }}
-                    className="mt-1 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-[11px] cursor-pointer"
-                  >
-                    {pickText(lang, {
-                      en: 'Switch to Free AI Studio (No Credits Needed)',
-                      hi: 'Free AI Studio पर जाएँ (मुफ़्त)',
-                      bn: 'Free AI Studio ব্যবহার করুন (১০০% ফ্রি)',
-                    })}
-                  </button>
-                </div>
-              )}
-
-              {provider === 'openai' && (
-                <div className="text-[11px] text-slate-300 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800 space-y-1">
-                  <div className="font-semibold text-amber-300">OpenAI Authentication Notice</div>
-                  <p className="text-slate-400">
-                    HTTP 401 occurs when OPENAI_API_KEY is missing, expired, or has no active billing. Switch to <strong>Free AI Studio</strong> above.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProvider('auto');
-                      setErrorMessage(null);
-                    }}
-                    className="mt-1 px-2.5 py-1 bg-amber-500 text-slate-950 font-bold rounded text-[11px]"
-                  >
-                    {pickText(lang, {
-                      en: 'Switch to Free AI Studio',
-                      hi: 'मुफ़्त AI Studio पर जाएँ',
-                      bn: 'ফ্রি AI Studio-তে যান',
-                    })}
-                  </button>
-                </div>
-              )}
 
               <div className="pt-2 border-t border-rose-900/40">
                 <div className="text-[11px] font-semibold text-slate-300 mb-1.5">
@@ -750,32 +609,32 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-800 bg-slate-950/70">
-          <div className="text-[11px] text-slate-400">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-4 sm:px-5 py-3.5 border-t border-slate-800 bg-slate-950/70">
+          <div className="text-[11px] text-slate-400 leading-snug">
             {loading
               ? statusNotice || `Generating (${elapsedSeconds}s)...`
               : 'Real model output · No fake graphics'}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2 shrink-0">
             <button
               onClick={onClose}
-              className="px-3.5 py-1.5 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs transition-colors"
+              className="px-3.5 py-2 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs transition-colors whitespace-nowrap"
             >
               {t(UI_TRANSLATIONS.common.close)}
             </button>
             <button
               onClick={handleGenerate}
               disabled={loading || !prompt.trim()}
-              className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-md shadow-amber-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               {loading ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
                   <span>{elapsedSeconds}s...</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-3.5 h-3.5 text-slate-950" />
+                  <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
                   <span>
                     {pickText(lang, {
                       en: 'Generate AI Image',

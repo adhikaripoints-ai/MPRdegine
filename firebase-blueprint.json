@@ -404,6 +404,102 @@
         "note",
         "createdAt"
       ]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "Verified user studio feedback with mood, star rating, category, bounded tags, optional canvas context snapshot, lifecycle status, and admin reply",
+      "type": "object",
+      "properties": {
+        "feedbackId": {
+          "type": "string",
+          "description": "Unique feedback document ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Author Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Author display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified author email address (isolated to owner and admin)",
+          "maxLength": 150
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["delighted", "smooth", "neutral", "frustrated", "bug"],
+          "description": "User studio sentiment mood"
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["design_tools", "ai_studio", "export_print", "feature_idea", "bug_report"],
+          "description": "Feedback topic category"
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 4 quick topic tags"
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed user feedback message",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "canvasContext": {
+          "type": "string",
+          "description": "Optional non-PII active canvas metadata snapshot",
+          "maxLength": 140
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewing", "planned", "shipped"],
+          "description": "Admin triage lifecycle status"
+        },
+        "adminReply": {
+          "type": "string",
+          "description": "Official reply message from admin",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when feedback was submitted"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when feedback was last updated"
+        }
+      },
+      "required": [
+        "feedbackId",
+        "userId",
+        "authorName",
+        "userEmail",
+        "mood",
+        "rating",
+        "category",
+        "tags",
+        "message",
+        "canvasContext",
+        "status",
+        "adminReply",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -430,6 +526,10 @@
     "/wallet_transactions/{txId}": {
       "schema": { "$ref": "#/entities/WalletTransaction" },
       "description": "Admin wallet ledger for subscription revenue"
+    },
+    "/feedback_entries/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "Private two-way studio feedback & admin reply records isolated to author and admin"
     }
   }
 }

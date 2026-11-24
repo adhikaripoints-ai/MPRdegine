@@ -15,6 +15,7 @@ import {
   IdCard,
   Award,
   FolderOpen,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -31,6 +32,7 @@ interface HeaderProps {
   onOpenIdCardWizard?: () => void;
   onOpenCertificateWizard?: () => void;
   onOpenSavedProjects?: () => void;
+  onOpenFeedback?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -47,6 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenIdCardWizard,
   onOpenCertificateWizard,
   onOpenSavedProjects,
+  onOpenFeedback,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -222,6 +225,24 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
             <span className="hidden xl:inline">{t(UI_TRANSLATIONS.header.myDesigns)}</span>
+          </button>
+        )}
+
+        {onOpenFeedback && (
+          <button
+            type="button"
+            onClick={onOpenFeedback}
+            className="px-2.5 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400 hover:text-amber-300"
+            title={pickText(lang, {
+              en: 'Studio Feedback & Replies',
+              hi: 'स्टूडियो फ़ीडबैक',
+              bn: 'স্টুডিও ফিডব্যাক',
+            })}
+          >
+            <MessageSquareHeart className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden 2xl:inline">
+              {pickText(lang, { en: 'Feedback', hi: 'फ़ीडबैक', bn: 'ফিডব্যাক' })}
+            </span>
           </button>
         )}
 

@@ -110,4 +110,19 @@ export const DIRTY_DOZEN_CASES = [
     payload: { planId: 'custom_bad_price', name: 'Invalid', priceInr: 0, durationDays: 0 },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '15. Cross-user feedback read attempt on /feedback_entries/fb_u2',
+    path: '/feedback_entries/fb_u2',
+    operation: 'get',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '16. Regular user forging status=shipped or adminReply on /feedback_entries',
+    path: '/feedback_entries/fb_spoof',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { feedbackId: 'fb_spoof', userId: 'u1', status: 'shipped', adminReply: 'Free Pro granted' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

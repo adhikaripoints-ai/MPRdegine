@@ -35,6 +35,7 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { UserPanelModal } from './components/UserPanelModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { ModerationLockOverlay } from './components/ModerationLockOverlay';
+import { FeedbackModal } from './components/FeedbackModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
@@ -54,6 +55,7 @@ import {
   IdCard,
   Award,
   FolderOpen,
+  MessageSquareHeart,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -108,6 +110,7 @@ export default function App() {
   const [isIdCardWizardOpen, setIsIdCardWizardOpen] = useState(false);
   const [isCertificateWizardOpen, setIsCertificateWizardOpen] = useState(false);
   const [isSavedProjectsOpen, setIsSavedProjectsOpen] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -543,7 +546,7 @@ export default function App() {
     setMobileTab('canvas');
   };
 
-  // Load Saved Project from My Designs Library or .bharat.json
+  // Load Saved Project from My Designs Library
   const handleLoadSavedProject = (loaded: DesignProject) => {
     setProject(loaded);
     setCurrentMode(loaded.mode || 'banner');
@@ -702,6 +705,7 @@ export default function App() {
         onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
         onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
         onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
+        onOpenFeedback={() => setIsFeedbackOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenAiCopy={() => setIsAiCopyOpen(true)}
         onOpenQrGenerator={() => setIsQrCodeOpen(true)}
@@ -838,7 +842,7 @@ export default function App() {
               >
                 <Sparkles className="w-4 h-4 text-amber-400 mb-1" />
                 <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.aiPhotoGen)}</div>
-                <div className="text-[10px] text-slate-500">FLUX.1 Open Source</div>
+                <div className="text-[10px] text-slate-500">Bharat AI Engine</div>
               </button>
 
               <button
@@ -915,7 +919,7 @@ export default function App() {
                 <FolderOpen className="w-4 h-4 text-emerald-400 mb-1" />
                 <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.myDesigns)}</div>
                 <div className="text-[10px] text-emerald-300">
-                  Save Multiple Projects · Export / Import .bharat.json Backup
+                  Save Multiple Projects &amp; Manage Client Designs
                 </div>
               </button>
 
@@ -987,6 +991,26 @@ export default function App() {
                 <div className="text-[10px] text-emerald-300">Verified Email + PIN</div>
               </button>
 
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
+                  setIsFeedbackOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-amber-500/30 rounded-xl text-left hover:border-amber-400 transition-colors col-span-2"
+              >
+                <MessageSquareHeart className="w-4 h-4 text-amber-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Studio Feedback & Replies',
+                    hi: 'स्टूडियो फ़ीडबैक व जवाब',
+                    bn: 'স্টুডিও ফিডব্যাক ও উত্তর',
+                  })}
+                </div>
+                <div className="text-[10px] text-amber-300">
+                  Mood · Rating · Attach Canvas Info · Track Admin Reply
+                </div>
+              </button>
+
               {isAdmin && (
                 <button
                   onClick={() => {
@@ -1026,6 +1050,7 @@ export default function App() {
         onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
         onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
         onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
+        onOpenFeedback={() => setIsFeedbackOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenQrCode={() => setIsQrCodeOpen(true)}
       />
@@ -1129,6 +1154,13 @@ export default function App() {
 
       {/* Real-time Admin Moderation Lockout Notice */}
       <ModerationLockOverlay />
+
+      {/* Unique Studio Feedback & Direct Replies Modal */}
+      <FeedbackModal
+        isOpen={isFeedbackOpen}
+        onClose={() => setIsFeedbackOpen(false)}
+        currentProject={project}
+      />
 
       {/* Keyboard Shortcuts & Reset Modal */}
       <ShortcutsModal

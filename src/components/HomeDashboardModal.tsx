@@ -13,6 +13,7 @@ import {
   IdCard,
   Award,
   FolderOpen,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -27,6 +28,7 @@ interface HomeDashboardModalProps {
   onOpenIdCardWizard?: () => void;
   onOpenCertificateWizard?: () => void;
   onOpenSavedProjects?: () => void;
+  onOpenFeedback?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -41,6 +43,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenIdCardWizard,
   onOpenCertificateWizard,
   onOpenSavedProjects,
+  onOpenFeedback,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -120,9 +123,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {pickText(lang, {
-                  en: 'Generate real AI backdrops with open-source FLUX.1 models. Keep business names, prices, and Hindi/Bengali/English text in 100% editable vector layers.',
-                  hi: 'ओपन-सोर्स FLUX.1 से असली AI बैकग्राउंड बनाएँ। व्यापार का नाम, कीमत, और हिन्दी/বাংলা/English टेक्स्ट 100% एडिटेबल लेयर्स में सुरक्षित रखें।',
-                  bn: 'ওপেন-সোর্স FLUX.1 দিয়ে আসল AI ছবি তৈরি করুন। ব্যবসার নাম, দাম এবং বাংলা/हिन्दी/English লেখা ১০০% এডিটেবল ভেক্টর লেয়ারে রাখুন।',
+                  en: 'Generate real AI backdrops with Bharat AI Studio. Keep business names, prices, and Hindi/Bengali/English text in 100% editable vector layers.',
+                  hi: 'भारत AI स्टूडियो से असली AI बैकग्राउंड बनाएँ। व्यापार का नाम, कीमत, और हिन्दी/বাংলা/English टेक्स्ट 100% एडिटेबल लेयर्स में सुरक्षित रखें।',
+                  bn: 'ভারত AI স্টুডিও দিয়ে আসল AI ছবি তৈরি করুন। ব্যবসার নাম, দাম এবং বাংলা/हिन्दी/English লেখা ১০০% এডিটেবল ভেক্টর লেয়ারে রাখুন।',
                 })}
               </p>
             </div>
@@ -419,6 +422,25 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               >
                 <FolderOpen className="w-4 h-4" />
                 <span>{t(UI_TRANSLATIONS.header.myDesigns)}</span>
+              </button>
+            )}
+
+            {onOpenFeedback && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenFeedback();
+                }}
+                className="text-xs text-slate-300 hover:text-amber-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <MessageSquareHeart className="w-4 h-4 text-amber-400" />
+                <span>
+                  {pickText(lang, {
+                    en: 'Studio Feedback',
+                    hi: 'स्टूडियो फ़ीडबैक',
+                    bn: 'ফিডব্যাক দিন',
+                  })}
+                </span>
               </button>
             )}
           </div>

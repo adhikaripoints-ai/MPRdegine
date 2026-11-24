@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   FolderOpen,
   Save,
   Trash2,
   Copy,
-  Download,
-  Upload,
   Search,
   CheckCircle2,
   AlertCircle,
@@ -67,7 +65,6 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
   const [projectName, setProjectName] = useState(currentProject.title || 'My Bharat Design');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -88,9 +85,9 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
       setStatusMessage({
         type: 'err',
         text: pickText(lang, {
-          en: 'Browser storage full. Export a .bharat.json backup or delete older designs.',
-          hi: 'ब्राउज़र स्टोरेज भर गया है। कृपया .bharat.json बैकअप लें या पुराने डिज़ाइन हटाएँ।',
-          bn: 'ব্রাউজার স্টোরেজ পূর্ণ। .bharat.json ব্যাকআপ ডাউনলোড করুন অথবা পুরোনো ডিজাইন ডিলিট করুন।',
+          en: 'Browser storage full. Please delete older saved designs to free space.',
+          hi: 'ब्राउज़र स्टोरेज भर गया है। कृपया पुराने डिज़ाइन हटाएँ।',
+          bn: 'ব্রাউজার স্টোরেজ পূর্ণ। জায়গা খালি করতে পুরোনো ডিজাইন ডিলিট করুন।',
         }),
       });
       return false;
@@ -161,71 +158,6 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
     persistEntries(next);
   };
 
-  const handleExportJsonFile = (targetProject: DesignProject) => {
-    const payload = {
-      format: 'bharat-design-project-v1',
-      exportedAt: new Date().toISOString(),
-      project: targetProject,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safeName = (targetProject.title || 'bharat-design').replace(/[^a-zA-Z0-9_-]/g, '_');
-    a.href = url;
-    a.download = `${safeName}.bharat.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const parsed = JSON.parse(String(ev.target?.result || ''));
-        const importedProject: DesignProject | undefined = parsed?.project || parsed;
-        if (
-          !importedProject ||
-          typeof importedProject.width !== 'number' ||
-          typeof importedProject.height !== 'number' ||
-          !importedProject.background ||
-          !Array.isArray(importedProject.layers)
-        ) {
-          throw new Error('Invalid project structure');
-        }
-
-        const readyProject: DesignProject = {
-          ...importedProject,
-          id: `proj-${Date.now()}`,
-          title: importedProject.title || file.name.replace(/\.bharat\.json$|\.json$/i, ''),
-        };
-
-        const entry: SavedDesignEntry = {
-          id: readyProject.id,
-          title: readyProject.title,
-          updatedAt: new Date().toISOString(),
-          project: readyProject,
-        };
-        persistEntries([entry, ...entries]);
-        onLoadProject(readyProject);
-        onClose();
-      } catch {
-        setStatusMessage({
-          type: 'err',
-          text: pickText(lang, {
-            en: 'Invalid .bharat.json file. Please select a valid Bharat Design backup.',
-            hi: 'अमान्य .bharat.json फ़ाइल। कृपया सही बैकअप फ़ाइल चुनें।',
-            bn: 'অকার্যকর .bharat.json ফাইল। সঠিক ব্যাকআপ ফাইল নির্বাচন করুন।',
-          }),
-        });
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
   const filteredEntries = entries.filter((item) =>
     item.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
@@ -234,24 +166,24 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
-          <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
               <FolderOpen className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-white">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-white leading-snug">
                 {pickText(lang, {
-                  en: 'My Saved Designs & Project Backup',
-                  hi: 'मेरे सेव डिज़ाइन व प्रोजेक्ट बैकअप',
-                  bn: 'আমার সেভ করা ডিজাইন ও ব্যাকআপ',
+                  en: 'My Saved Designs',
+                  hi: 'मेरे सेव डिज़ाइन',
+                  bn: 'আমার সেভ করা ডিজাইন',
                 })}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 leading-relaxed">
                 {pickText(lang, {
-                  en: 'Save multiple client projects locally and export/import portable .bharat.json backups.',
-                  hi: 'कई क्लाइंट प्रोजेक्ट सेव करें और .bharat.json फ़ाइल के रूप में बैकअप लें।',
-                  bn: 'একাধিক ক্লায়েন্টের ডিজাইন সেভ করে রাখুন এবং .bharat.json ফাইল এক্সপোর্ট/ইমপোর্ট করুন।',
+                  en: 'Save and manage multiple client projects securely in your studio library.',
+                  hi: 'कई क्लाइंट प्रोजेक्ट अपने स्टूडियो में सुरक्षित रूप से सेव और मैनेज करें।',
+                  bn: 'একাধিক ক্লায়েন্টের ডিজাইন আপনার স্টুডিও লাইব্রেরিতে সুরক্ষিতভাবে সেভ ও ম্যানেজ করুন।',
                 })}
               </p>
             </div>
@@ -260,7 +192,7 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
+            className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -280,32 +212,23 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
               })}
               className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl text-xs text-white"
             />
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleSaveCurrent}
-                className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-initial justify-center px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save className="w-3.5 h-3.5 shrink-0" />
                 <span>{pickText(lang, { en: 'Save Project', hi: 'प्रोजेक्ट सेव करें', bn: 'সেভ করুন' })}</span>
               </button>
               <button
                 type="button"
                 onClick={handleSaveAsNewCopy}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-initial justify-center px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title="Save as a separate new copy"
               >
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5 shrink-0" />
                 <span>{pickText(lang, { en: 'Save Copy', hi: 'नई कॉपी', bn: 'নতুন কপি' })}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExportJsonFile(currentProject)}
-                className="px-3 py-2 bg-slate-950 border border-slate-700 hover:border-emerald-400 text-emerald-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="Download .bharat.json project file"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>.bharat.json</span>
               </button>
             </div>
           </div>
@@ -328,9 +251,9 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
           )}
         </div>
 
-        {/* Search & Import Toolbar */}
-        <div className="px-6 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        {/* Search Toolbar */}
+        <div className="px-4 sm:px-6 py-3 border-b border-slate-800 flex items-center justify-between gap-2.5">
+          <div className="relative flex-1 max-w-md">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -343,26 +266,6 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
               })}
               className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl text-xs text-white"
             />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,.bharat.json"
-              onChange={handleImportJsonFile}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 bg-slate-950 border border-slate-700 hover:border-amber-400 text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5 text-amber-400" />
-              <span>
-                {pickText(lang, { en: 'Import .bharat.json', hi: '.bharat.json खोलें', bn: 'ফাইল ইমপোর্ট' })}
-              </span>
-            </button>
           </div>
         </div>
 
@@ -387,7 +290,7 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
                 </p>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
                   {pickText(lang, {
-                    en: 'Click "Save Project" above to store your active canvas here, or import a .bharat.json backup file.',
+                    en: 'Click "Save Project" above to store your active canvas here for quick access anytime.',
                     hi: 'अपना वर्तमान कैनवास सेव करने के लिए ऊपर "प्रोजेक्ट सेव करें" पर क्लिक करें।',
                     bn: 'আপনার বর্তমান ক্যানভাস সংরক্ষণ করতে উপরে "সেভ করুন" বাটনে ক্লিক করুন।',
                   })}
@@ -462,14 +365,6 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
                           className="flex-1 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 rounded-lg text-xs font-semibold cursor-pointer"
                         >
                           {pickText(lang, { en: 'Open', hi: 'खोलें', bn: 'খুলুন' })}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleExportJsonFile(item.project)}
-                          className="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-emerald-300 rounded-lg cursor-pointer"
-                          title="Export .bharat.json"
-                        >
-                          <Download className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"

@@ -10,6 +10,7 @@
 7. **Strict Server Timestamps & Immutable Ownership:** `createdAt == request.time` on create; `updatedAt == request.time` on update; `uid` / `userId` / `createdAt` are immutable once written.
 8. **Size & Format Bounds:** Every document ID and plan ID matches `^[a-zA-Z0-9_\\-]+$` and `<= 128` chars; every string and numeric field enforces explicit bounds.
 9. **Admin-Only Custom Plans & Plan Display Mode:** `/custom_plans/{planId}` and `/site_settings/{settingId}` store zero PII. Public reads (`get` / `list` on `/custom_plans`, `get` on `/site_settings`) allow storefront pricing & server-side checkout verification, while ALL `create`, `update`, and `delete` operations are strictly restricted to `isAdmin()` with strict field validation (`priceInr` in `1..100000`, `durationDays` in `1..3650`, `mode` in `['hybrid', 'custom_only', 'default_only']`).
+10. **PII-Isolated Studio Feedback (`/feedback_entries/{feedbackId}`):** Only verified, non-banned users (`isEmailVerified()` and active account if profile exists) may create feedback bound to `request.auth.uid`, `request.auth.token.email`, `status == 'new'`, `adminReply == ''`, `tags.size() <= 4`, and `createdAt == request.time`. Reads (`get` and `list`) are strictly restricted to the feedback author (`userId == request.auth.uid`) or `isAdmin()` (`isBootstrappedAdmin()` for `list`). Only `isAdmin()` can transition `status` (`new` -> `reviewing`/`planned`/`shipped`) or write `adminReply`.
 
 ## 2. The "Dirty Dozen+" Payloads (Expected: PERMISSION_DENIED)
 1. **Unauthenticated read/write** to `/users/u1` (`request.auth == null`).
@@ -26,3 +27,5 @@
 12. **Terminal Subscription tampering:** Regular user tries to modify a `revoked` subscription back to `active` or forge an oversized `id` (>128 chars).
 13. **Non-admin Custom Plan tampering:** Regular verified user tries to create, update, or delete `/custom_plans/custom_free` or change `/site_settings/plans_config`.
 14. **Invalid Custom Plan Bounds:** Admin or attacker attempts to create `/custom_plans/bad` with `priceInr: 0` or `durationDays: -5`.
+15. **Cross-user Feedback Snooping:** User A tries to `get` or `list` `/feedback_entries` belonging to User B.
+16. **Feedback Status / Reply Spoofing:** Regular verified user creates `/feedback_entries/fb1` with `status: 'shipped'` or `adminReply: 'Approved'` or tries to inject >4 or arbitrary `tags`.

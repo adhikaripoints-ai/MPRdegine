@@ -21,6 +21,9 @@ import {
   Pencil,
   Sparkles,
   Power,
+  MessageSquareHeart,
+  Star,
+  Send,
 } from 'lucide-react';
 import {
   collection,
@@ -51,6 +54,15 @@ import {
   customPlanToSubscriptionPlan,
   formatPlanDisplayName,
 } from '../../shared/subscriptionPlans';
+import {
+  FeedbackEntryDoc,
+  FeedbackStatus,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_CONSTRAINTS,
+  FEEDBACK_STATUS_LABELS,
+  FEEDBACK_TAG_LABELS,
+  toTimestampMillis,
+} from '../types/feedback';
 
 interface PlanFormState {
   editingPlanId: string | null;
@@ -125,13 +137,16 @@ export const AdminPanelModal: React.FC = () => {
   const { isAdmin, firebaseUser, isAdminPanelOpen, closeAdminPanel } = useAuth();
   const { plans, planMode } = useSubscription();
 
-  const [activeTab, setActiveTab] = useState<'wallet' | 'users' | 'subscriptions' | 'custom_plans'>(
-    'wallet'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'wallet' | 'users' | 'subscriptions' | 'custom_plans' | 'feedback'
+  >('wallet');
   const [usersList, setUsersList] = useState<UserProfileDoc[]>([]);
   const [subsList, setSubsList] = useState<SubscriptionHistoryDoc[]>([]);
   const [walletList, setWalletList] = useState<WalletTransactionDoc[]>([]);
   const [allCustomPlans, setAllCustomPlans] = useState<CustomPlanRecord[]>([]);
+  const [feedbackList, setFeedbackList] = useState<FeedbackEntryDoc[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | FeedbackStatus>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus | 'pro'>('all');
   const [grantPlanId, setGrantPlanId] = useState<string>('pro_monthly');
@@ -181,11 +196,20 @@ export const AdminPanelModal: React.FC = () => {
       (error) => handleFirestoreError(error, OperationType.LIST, 'custom_plans')
     );
 
+    const unsubFeedback = onSnapshot(
+      query(collection(db, 'feedback_entries'), orderBy('createdAt', 'desc')),
+      (snap) => {
+        setFeedbackList(snap.docs.map((d) => d.data() as FeedbackEntryDoc));
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'feedback_entries')
+    );
+
     return () => {
       unsubUsers();
       unsubSubs();
       unsubWallet();
       unsubCustomPlans();
+      unsubFeedback();
     };
   }, [isAdminPanelOpen, isAdmin]);
 
@@ -517,6 +541,59 @@ export const AdminPanelModal: React.FC = () => {
     }
   };
 
+  const handleUpdateFeedbackStatus = async (
+    entry: FeedbackEntryDoc,
+    nextStatus: FeedbackStatus
+  ) => {
+    setBusyId(entry.feedbackId);
+    try {
+      await updateDoc(doc(db, 'feedback_entries', entry.feedbackId), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      notify(`Feedback #${entry.feedbackId.slice(-6)} marked ${nextStatus}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `feedback_entries/${entry.feedbackId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSendFeedbackReply = async (entry: FeedbackEntryDoc) => {
+    const cleanReply = (replyDrafts[entry.feedbackId] ?? entry.adminReply ?? '')
+      .trim()
+      .slice(0, FEEDBACK_CONSTRAINTS.MAX_REPLY_LEN);
+    if (!cleanReply) return;
+
+    setBusyId(entry.feedbackId);
+    try {
+      const nextStatus: FeedbackStatus =
+        entry.status === 'new' ? 'reviewing' : entry.status;
+      await updateDoc(doc(db, 'feedback_entries', entry.feedbackId), {
+        adminReply: cleanReply,
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      notify(`Reply sent to ${entry.authorName}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `feedback_entries/${entry.feedbackId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteFeedbackEntry = async (feedbackId: string) => {
+    setBusyId(feedbackId);
+    try {
+      await deleteDoc(doc(db, 'feedback_entries', feedbackId));
+      notify('Feedback entry removed');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `feedback_entries/${feedbackId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md animate-in fade-in duration-150">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
@@ -666,6 +743,18 @@ export const AdminPanelModal: React.FC = () => {
           >
             <Activity className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Subs ({subsList.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('feedback')}
+            className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl sm:rounded-none sm:border-b-2 transition-colors whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer ${
+              activeTab === 'feedback'
+                ? 'bg-amber-500/15 sm:bg-transparent text-amber-300 border border-amber-500/40 sm:border-0 sm:border-b-2 sm:border-amber-400'
+                : 'text-slate-400 hover:text-white border border-slate-800/80 sm:border-0 sm:border-b-2 sm:border-transparent'
+            }`}
+          >
+            <MessageSquareHeart className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate">Feedback ({feedbackList.length})</span>
           </button>
         </div>
 
@@ -1466,6 +1555,173 @@ export const AdminPanelModal: React.FC = () => {
                     </div>
                   </div>
                 ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: USER FEEDBACK & DIRECT REPLIES */}
+          {activeTab === 'feedback' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="text-xs text-slate-300 tabular-nums">
+                  Total:{' '}
+                  <strong className="text-white">{feedbackList.length}</strong> · Avg Rating:{' '}
+                  <strong className="text-amber-400">
+                    {feedbackList.length > 0
+                      ? (
+                          feedbackList.reduce((acc, item) => acc + (item.rating || 0), 0) /
+                          feedbackList.length
+                        ).toFixed(1)
+                      : '0.0'}
+                    /5
+                  </strong>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+                  {(['all', 'new', 'reviewing', 'planned', 'shipped'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setFeedbackStatusFilter(st)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                        feedbackStatusFilter === st
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {st === 'all' ? 'All' : FEEDBACK_STATUS_LABELS[st][lang]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {feedbackList.filter(
+                (f) => feedbackStatusFilter === 'all' || f.status === feedbackStatusFilter
+              ).length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 bg-slate-950 border border-slate-800 rounded-2xl">
+                  No user feedback entries match this filter yet.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {feedbackList
+                    .filter(
+                      (f) => feedbackStatusFilter === 'all' || f.status === feedbackStatusFilter
+                    )
+                    .map((entry) => {
+                      const draftVal = replyDrafts[entry.feedbackId] ?? entry.adminReply ?? '';
+                      const ms = toTimestampMillis(entry.createdAt);
+                      const catLabel =
+                        FEEDBACK_CATEGORIES.find((c) => c.id === entry.category)?.label[lang] ||
+                        entry.category;
+                      return (
+                        <div
+                          key={entry.feedbackId}
+                          className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="text-xs space-y-0.5">
+                              <div className="font-bold text-white flex flex-wrap items-center gap-2">
+                                <span>{entry.authorName}</span>
+                                <span className="text-[11px] font-normal text-slate-400 font-mono">
+                                  {entry.userEmail}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-amber-400 font-semibold">
+                                  <Star className="w-3 h-3 fill-amber-400" />
+                                  {entry.rating}/5
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>{entry.mood}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{catLabel}</span>
+                                {ms > 0 && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{new Date(ms).toLocaleDateString()}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <select
+                                value={entry.status}
+                                disabled={busyId === entry.feedbackId}
+                                onChange={(e) =>
+                                  handleUpdateFeedbackStatus(
+                                    entry,
+                                    e.target.value as FeedbackStatus
+                                  )
+                                }
+                                className="px-2.5 py-1 bg-slate-900 border border-slate-700 rounded-lg text-[11px] text-white font-semibold"
+                              >
+                                <option value="new">New</option>
+                                <option value="reviewing">Reviewing</option>
+                                <option value="planned">Planned</option>
+                                <option value="shipped">Shipped</option>
+                              </select>
+                              <button
+                                type="button"
+                                disabled={busyId === entry.feedbackId}
+                                onClick={() => handleDeleteFeedbackEntry(entry.feedbackId)}
+                                className="p-1.5 bg-slate-900 hover:bg-rose-500/20 border border-slate-800 text-rose-400 rounded-lg cursor-pointer"
+                                title="Delete feedback"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
+                            {entry.message}
+                          </p>
+
+                          {(entry.tags.length > 0 || entry.canvasContext) && (
+                            <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              {entry.tags.map((tag) => (
+                                <span key={tag} className="text-slate-300">
+                                  #{FEEDBACK_TAG_LABELS[tag]?.[lang] || tag}
+                                </span>
+                              ))}
+                              {entry.canvasContext && (
+                                <span className="font-mono text-slate-500">
+                                  [{entry.canvasContext}]
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-slate-800/80">
+                            <input
+                              type="text"
+                              value={draftVal}
+                              onChange={(e) =>
+                                setReplyDrafts((prev) => ({
+                                  ...prev,
+                                  [entry.feedbackId]: e.target.value.slice(
+                                    0,
+                                    FEEDBACK_CONSTRAINTS.MAX_REPLY_LEN
+                                  ),
+                                }))
+                              }
+                              placeholder="Write official reply to this user..."
+                              className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 focus:border-amber-500 rounded-lg text-xs text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={busyId === entry.feedbackId || !draftVal.trim()}
+                              onClick={() => handleSendFeedbackReply(entry)}
+                              className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>{entry.adminReply ? 'Update Reply' : 'Send Reply'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
               )}
             </div>
           )}
