@@ -104,14 +104,14 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const [prompt, setPrompt] = useState('');
-  const [provider, setProvider] = useState<'pollinations' | 'openai' | 'huggingface'>('pollinations');
+  const [provider, setProvider] = useState<'auto' | 'openai' | 'huggingface'>('auto');
   const [model] = useState<'flux' | 'flux-realism' | 'turbo'>('flux');
   const [selectedRatio, setSelectedRatio] = useState('1:1');
   const [loading, setLoading] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [modelInfo, setModelInfo] = useState<string | null>(null);
   const [providerConfig, setProviderConfig] = useState<any>(null);
 
@@ -120,18 +120,8 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
       fetch('/api/config')
         .then((res) => res.json())
         .then((data) => {
-          const providers = data?.providers;
-          setProviderConfig(providers);
-          if (providers) {
-            if (!providers.pollinations?.hasKey && providers.huggingface?.configured) {
-              setProvider('huggingface');
-            } else if (
-              !providers.pollinations?.hasKey &&
-              !providers.huggingface?.configured &&
-              providers.openai?.configured
-            ) {
-              setProvider('openai');
-            }
+          if (data?.providers) {
+            setProviderConfig(data.providers);
           }
         })
         .catch(() => null);
@@ -153,34 +143,71 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
   const currentRatioObj = ASPECT_RATIOS.find((r) => r.id === selectedRatio) || ASPECT_RATIOS[0];
 
-  const tryDirectBrowserPollinations = async (
-    cleanPrompt: string,
-    width: number,
-    height: number,
-    seed: number
-  ): Promise<string | null> => {
-    try {
-      const controller = new AbortController();
-      const tId = setTimeout(() => controller.abort(), 14000);
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-        cleanPrompt
-      )}?width=${Math.min(width, 1024)}&height=${Math.min(height, 1024)}&model=${model}&nologo=true&seed=${seed}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(tId);
-      if (!res.ok) return null;
-      const cType = res.headers.get('content-type') || '';
-      if (!cType.startsWith('image/')) return null;
-      const blob = await res.blob();
-      if (blob.size < 500) return null;
-      return await new Promise<string | null>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(blob);
-      });
-    } catch {
-      return null;
+  const blobToDataUrl = (blob: Blob): Promise<string | null> =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+
+  const pollAiHordeFromBrowser = async (
+    jobId: string,
+    initialQueue: number,
+    initialWait: number
+  ): Promise<{ imageUrl: string; modelUsed: string } | null> => {
+    setStatusNotice(
+      pickText(lang, {
+        en: `Community GPU rendering... (Queue #${initialQueue}, ~${initialWait}s)`,
+        hi: `कम्युनिटी GPU इमेज बना रहा है... (कतार #${initialQueue}, ~${initialWait}s)`,
+        bn: `ফ্রি কমিউনিটি GPU ছবি তৈরি করছে... (কিউ #${initialQueue}, ~${initialWait} সে.)`,
+      })
+    );
+
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      try {
+        const res = await fetch(`https://stablehorde.net/api/v2/generate/status/${jobId}`);
+        if (!res.ok) continue;
+        const stData: any = await res.json().catch(() => null);
+        if (!stData) continue;
+        if (stData.faulted) {
+          throw new Error('Community GPU worker faulted. Please try again.');
+        }
+
+        if (typeof stData.queue_position === 'number' && !stData.done) {
+          setStatusNotice(
+            pickText(lang, {
+              en: `Community GPU rendering... (Queue #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
+              hi: `कम्युनिटी GPU इमेज बना रहा है... (कतार #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
+              bn: `ফ্রি কমিউনিটি GPU ছবি তৈরি করছে... (কিউ #${stData.queue_position}, ~${stData.wait_time ?? 10} সে.)`,
+            })
+          );
+        }
+
+        const genImg: string | undefined = stData?.generations?.[0]?.img;
+        if (stData.done && genImg) {
+          if (genImg.startsWith('http')) {
+            const imgRes = await fetch(genImg);
+            if (!imgRes.ok) throw new Error('Failed to download rendered image.');
+            const blob = await imgRes.blob();
+            const dataUrl = await blobToDataUrl(blob);
+            if (!dataUrl) throw new Error('Failed to read generated image.');
+            return {
+              imageUrl: dataUrl,
+              modelUsed: stData.generations[0].model || 'Community SDXL/SD',
+            };
+          }
+          return {
+            imageUrl: genImg.startsWith('data:') ? genImg : `data:image/webp;base64,${genImg}`,
+            modelUsed: stData.generations[0].model || 'Community SDXL/SD',
+          };
+        }
+      } catch (err: any) {
+        if (err?.message?.includes('faulted')) throw err;
+      }
     }
+    return null;
   };
 
   const handleGenerate = async () => {
@@ -188,7 +215,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
     setLoading(true);
     setErrorMessage(null);
-    setErrorCode(null);
+    setStatusNotice(null);
     setGeneratedImage(null);
     setModelInfo(null);
 
@@ -210,27 +237,27 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
       const data = await response.json();
 
-      if (!response.ok || !data.success) {
-        // If server IP received 402 from Pollinations, try user's own browser IP once before surfacing 402
-        if (
-          provider === 'pollinations' &&
-          (response.status === 402 || data.code === 'POLLINATIONS_PAYMENT_REQUIRED')
-        ) {
-          const browserDataUrl = await tryDirectBrowserPollinations(
-            prompt.trim(),
-            currentRatioObj.width,
-            currentRatioObj.height,
-            seed
-          );
-          if (browserDataUrl) {
-            setGeneratedImage(browserDataUrl);
-            setModelInfo(`Model: FLUX.1 (${model}) · Direct Browser Fetch`);
-            return;
-          }
-          setErrorCode('POLLINATIONS_PAYMENT_REQUIRED');
-        } else if (data.code) {
-          setErrorCode(data.code);
+      if (data.code === 'AI_HORDE_PENDING' && data.pendingHordeId) {
+        const hordeResult = await pollAiHordeFromBrowser(
+          data.pendingHordeId,
+          data.queuePosition ?? 0,
+          data.waitTime ?? 15
+        );
+        if (hordeResult) {
+          setGeneratedImage(hordeResult.imageUrl);
+          setModelInfo(`Model: ${hordeResult.modelUsed} · AI Horde Community (100% Free)`);
+          return;
         }
+        throw new Error(
+          pickText(lang, {
+            en: 'Free Community GPU queue is currently busy. Please click Generate again in a few seconds.',
+            hi: 'मुफ़्त कम्युनिटी GPU अभी व्यस्त है। कृपया कुछ सेकंड बाद फिर से प्रयास करें।',
+            bn: 'ফ্রি কমিউনিটি GPU এখন ব্যস্ত আছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।',
+          })
+        );
+      }
+
+      if (!response.ok || !data.success) {
         throw new Error(data.error || 'Failed to generate image from model provider.');
       }
 
@@ -240,6 +267,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
       console.error('Image generation error:', err);
       setErrorMessage(err.message || 'Generation failed. No fake image was generated.');
     } finally {
+      setStatusNotice(null);
       setLoading(false);
     }
   };
@@ -273,8 +301,10 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
                   })}
                 </span>
                 <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                  {provider === 'pollinations'
-                    ? 'Free Open-Source (FLUX.1)'
+                  {provider === 'auto'
+                    ? providerConfig?.cloudflareAi?.configured
+                      ? 'Workers AI (Free FLUX.1)'
+                      : '100% Free AI (Zero Key)'
                     : provider === 'openai'
                     ? 'OpenAI DALL-E-3'
                     : 'Hugging Face'}
@@ -311,27 +341,23 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => setProvider('pollinations')}
+                onClick={() => setProvider('auto')}
                 className={`p-2.5 rounded-xl border text-left transition-colors ${
-                  provider === 'pollinations'
+                  provider === 'auto'
                     ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
                     : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-white font-bold">FLUX.1 Schnell</span>
-                  {providerConfig?.pollinations?.hasKey ? (
-                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                      Key Set
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                      Free Tier
-                    </span>
-                  )}
+                  <span className="text-white font-bold">Free AI Studio</span>
+                  <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                    100% Free
+                  </span>
                 </div>
                 <div className="text-[10px] text-slate-400 mt-0.5">
-                  {providerConfig?.pollinations?.hasKey ? 'POLLINATIONS_API_KEY' : 'Optional POLLINATIONS_API_KEY'}
+                  {providerConfig?.cloudflareAi?.configured
+                    ? 'Cloudflare Workers AI Active'
+                    : 'Zero Key · Community AI'}
                 </div>
               </button>
 
@@ -476,53 +502,57 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
                 </div>
               </div>
 
-              {provider === 'pollinations' &&
-                (errorCode === 'POLLINATIONS_PAYMENT_REQUIRED' || errorMessage.includes('402')) && (
-                  <div className="text-[11px] text-slate-300 bg-slate-950/80 p-3 rounded-lg border border-amber-500/30 space-y-1.5">
-                    <div className="font-semibold text-amber-300">
-                      {pickText(lang, {
-                        en: 'Why HTTP 402 Happened & Free 1-Minute Fix:',
-                        hi: 'HTTP 402 क्यों आया और मुफ़्त समाधान:',
-                        bn: 'HTTP 402 কেন দেখাচ্ছে ও ১ মিনিটে ফ্রি সমাধান:',
-                      })}
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      {pickText(lang, {
-                        en: 'Pollinations now blocks shared cloud servers without a key (HTTP 402). Add any ONE of these 100% FREE keys in Cloudflare Pages -> Settings -> Variables and Secrets (Production + Preview), then redeploy:',
-                        hi: 'Pollinations अब बिना कुंजी वाले क्लाउड अनुरोधों को 402 देता है। Cloudflare Pages -> Settings -> Variables and Secrets में नीचे दी गई कोई भी एक मुफ़्त कुंजी जोड़ें और फिर से डिप्लॉय करें:',
-                        bn: 'Pollinations ফ্রি সার্ভার এখন API Key ছাড়া ক্লাউড রিকোয়েস্টে 402 দিচ্ছে। নিচের যেকোনো একটি ১০০% ফ্রি Key Cloudflare Pages → Settings → Variables and Secrets (Production + Preview)-এ সেভ করে পুনরায় Deploy করুন:',
-                      })}
-                    </p>
-                    <ul className="list-disc pl-4 space-y-0.5 text-slate-300">
-                      <li>
-                        <strong className="text-emerald-300">HF_TOKEN</strong> — Hugging Face Free Token (huggingface.co/settings/tokens)
-                      </li>
-                      <li>
-                        <strong className="text-amber-300">POLLINATIONS_API_KEY</strong> — Free Pollinations Key (enter.pollinations.ai)
-                      </li>
-                    </ul>
+              {provider === 'huggingface' && (
+                <div className="text-[11px] text-slate-300 bg-slate-950/80 p-3 rounded-lg border border-amber-500/30 space-y-1.5">
+                  <div className="font-semibold text-amber-300">
+                    {pickText(lang, {
+                      en: 'Hugging Face Free Credits Exhausted / Required',
+                      hi: 'Hugging Face मुफ़्त क्रेडिट समाप्त',
+                      bn: 'Hugging Face ফ্রি ক্রেডিট শেষ বা পেইড ক্রেডিট চাইছে',
+                    })}
                   </div>
-                )}
+                  <p className="text-slate-300 leading-relaxed">
+                    {pickText(lang, {
+                      en: 'Hugging Face Inference Providers only include minimal free credits per month. Switch to Free AI Studio (100% Free, Zero Credits Needed) below:',
+                      hi: 'Hugging Face के मुफ़्त मासिक क्रेडिट सीमित हैं। बिना क्रेडिट के मुफ़्त इमेज बनाने के लिए Free AI Studio पर स्विच करें:',
+                      bn: 'Hugging Face-এ ফ্রি মাসিক ক্রেডিট খুব কম থাকে। কোনো ক্রেডিট ছাড়াই ১০০% ফ্রি-তে ছবি বানাতে নিচের বাটনে ক্লিক করে Free AI Studio-তে যান:',
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProvider('auto');
+                      setErrorMessage(null);
+                    }}
+                    className="mt-1 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-[11px] cursor-pointer"
+                  >
+                    {pickText(lang, {
+                      en: 'Switch to Free AI Studio (No Credits Needed)',
+                      hi: 'Free AI Studio पर जाएँ (मुफ़्त)',
+                      bn: 'Free AI Studio ব্যবহার করুন (১০০% ফ্রি)',
+                    })}
+                  </button>
+                </div>
+              )}
 
               {provider === 'openai' && (
                 <div className="text-[11px] text-slate-300 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800 space-y-1">
                   <div className="font-semibold text-amber-300">OpenAI Authentication Notice</div>
                   <p className="text-slate-400">
-                    HTTP 401 occurs when OPENAI_API_KEY is missing, expired, or has no active billing. Switch to <strong>FLUX.1 Schnell</strong> or <strong>Hugging Face</strong> above.
+                    HTTP 401 occurs when OPENAI_API_KEY is missing, expired, or has no active billing. Switch to <strong>Free AI Studio</strong> above.
                   </p>
                   <button
                     type="button"
                     onClick={() => {
-                      setProvider(providerConfig?.huggingface?.configured ? 'huggingface' : 'pollinations');
+                      setProvider('auto');
                       setErrorMessage(null);
-                      setErrorCode(null);
                     }}
                     className="mt-1 px-2.5 py-1 bg-amber-500 text-slate-950 font-bold rounded text-[11px]"
                   >
                     {pickText(lang, {
-                      en: 'Switch to Free Open-Source Model',
-                      hi: 'मुफ़्त ओपन-सोर्स मॉडल पर जाएँ',
-                      bn: 'ফ্রি ওপেন-সোর্স মডেলে যান',
+                      en: 'Switch to Free AI Studio',
+                      hi: 'मुफ़्त AI Studio पर जाएँ',
+                      bn: 'ফ্রি AI Studio-তে যান',
                     })}
                   </button>
                 </div>
@@ -647,7 +677,9 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         {/* Modal Footer */}
         <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-800 bg-slate-950/70">
           <div className="text-[11px] text-slate-400">
-            {loading ? `Generating (${elapsedSeconds}s)...` : 'Real model output · No fake graphics'}
+            {loading
+              ? statusNotice || `Generating (${elapsedSeconds}s)...`
+              : 'Real model output · No fake graphics'}
           </div>
           <div className="flex items-center gap-2">
             <button

@@ -72,6 +72,18 @@ app.get('/api/config', (_req, res) => {
   res.json({
     status: 'ok',
     providers: {
+      cloudflareAi: {
+        name: 'Cloudflare Workers AI (FLUX.1 Schnell)',
+        configured: false,
+        free: true,
+        requiresKey: false,
+      },
+      aihorde: {
+        name: 'AI Horde Community (100% Free, Zero Key)',
+        configured: true,
+        free: true,
+        requiresKey: false,
+      },
       pollinations: {
         name: 'Pollinations Open-Source (FLUX.1 Schnell)',
         configured: true,
@@ -402,96 +414,147 @@ app.post('/api/generate-image', async (req, res) => {
     });
   }
 
-  // 3. FREE OPEN-SOURCE PROVIDER (Pollinations.ai / FLUX.1 & SDXL)
-  // Default and 'auto' fallback path
+  // 3. FREE OPEN-SOURCE PROVIDER (Pollinations.ai -> AI Horde 100% Free Zero-Key Community GPU)
   const pollinationsKey = process.env.POLLINATIONS_API_KEY?.trim();
-  const hfTokenFallback = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY)?.trim();
+
+  if (provider === 'pollinations' || pollinationsKey) {
+    try {
+      const pollinationsModel = model === 'turbo' ? 'turbo' : model === 'flux-realism' ? 'flux-realism' : 'flux';
+      const encodedPrompt = encodeURIComponent(cleanPrompt);
+      const w = Math.min(safeWidth, 1280);
+      const h = Math.min(safeHeight, 1280);
+      const pollinationsUrl = pollinationsKey
+        ? `https://gen.pollinations.ai/image/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`
+        : `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`;
+
+      const reqHeaders: Record<string, string> = {
+        'Accept': 'image/jpeg, image/png, image/webp, */*',
+        'User-Agent': 'BharatDesign/2.0',
+      };
+      if (pollinationsKey) {
+        reqHeaders['Authorization'] = `Bearer ${pollinationsKey}`;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 25000);
+      const response = await fetch(pollinationsUrl, { signal: controller.signal, headers: reqHeaders });
+      clearTimeout(timeout);
+
+      if (response.ok) {
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.startsWith('image/')) {
+          const arrayBuffer = await response.arrayBuffer();
+          if (arrayBuffer && arrayBuffer.byteLength >= 500) {
+            return res.json({
+              success: true,
+              imageUrl: `data:${contentType};base64,${Buffer.from(arrayBuffer).toString('base64')}`,
+              provider: pollinationsKey ? 'Pollinations.ai (FLUX.1)' : 'Pollinations.ai (Free Open-Source)',
+              modelUsed: `FLUX.1 (${pollinationsModel})`,
+              dimensions: { width: safeWidth, height: safeHeight },
+              seed: currentSeed,
+            });
+          }
+        }
+      }
+    } catch {
+      // Fall through to AI Horde free community GPU
+    }
+  }
+
+  // AI Horde 100% Free Community GPU (Zero Key & Zero Credits)
+  let hordeW = 512;
+  let hordeH = 512;
+  if (safeWidth > safeHeight * 1.3) {
+    hordeW = 512;
+    hordeH = 320;
+  } else if (safeHeight > safeWidth * 1.3) {
+    hordeW = 320;
+    hordeH = 512;
+  } else if (safeWidth > safeHeight * 1.1) {
+    hordeW = 512;
+    hordeH = 384;
+  } else if (safeHeight > safeWidth * 1.1) {
+    hordeW = 384;
+    hordeH = 512;
+  }
 
   try {
-    const pollinationsModel = model === 'turbo' ? 'turbo' : model === 'flux-realism' ? 'flux-realism' : 'flux';
-    const encodedPrompt = encodeURIComponent(cleanPrompt);
-    const w = Math.min(safeWidth, 1280);
-    const h = Math.min(safeHeight, 1280);
-    const pollinationsUrl = pollinationsKey
-      ? `https://gen.pollinations.ai/image/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`
-      : `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`;
-
-    const reqHeaders: Record<string, string> = {
-      'Accept': 'image/jpeg, image/png, image/webp, */*',
-      'User-Agent': 'BharatDesign/2.0',
-    };
-    if (pollinationsKey) {
-      reqHeaders['Authorization'] = `Bearer ${pollinationsKey}`;
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 40000);
-
-    const response = await fetch(pollinationsUrl, {
-      signal: controller.signal,
-      headers: reqHeaders,
+    const submitRes = await fetch('https://stablehorde.net/api/v2/generate/async', {
+      method: 'POST',
+      headers: {
+        apikey: '0000000000',
+        'Content-Type': 'application/json',
+        'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev',
+      },
+      body: JSON.stringify({
+        prompt: cleanPrompt,
+        params: { width: hordeW, height: hordeH, steps: 20, n: 1, sampler_name: 'k_euler_a' },
+        nsfw: false,
+        censor_nsfw: true,
+        r2: true,
+      }),
     });
 
-    clearTimeout(timeout);
+    const submitJson: any = await submitRes.json().catch(() => null);
+    if (!submitRes.ok || !submitJson?.id) {
+      throw new Error(submitJson?.message || `AI Horde returned status ${submitRes.status}`);
+    }
 
-    if (response.status === 402 || response.status === 401 || response.status === 403) {
-      if (hfTokenFallback) {
-        const hfResult = await runServerHuggingFace(hfTokenFallback);
-        if (hfResult.ok) {
+    const jobId = submitJson.id as string;
+    let latestStatus: any = null;
+
+    for (let i = 0; i < 7; i++) {
+      await new Promise((r) => setTimeout(r, 2300));
+      const stRes = await fetch(`https://stablehorde.net/api/v2/generate/status/${jobId}`, {
+        headers: { 'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev' },
+      });
+      if (!stRes.ok) continue;
+      const stData: any = await stRes.json().catch(() => null);
+      latestStatus = stData;
+      if (stData?.faulted) throw new Error('Community GPU worker faulted.');
+
+      const genImg: string | undefined = stData?.generations?.[0]?.img;
+      if (stData?.done && genImg) {
+        if (genImg.startsWith('http')) {
+          const imgRes = await fetch(genImg);
+          if (!imgRes.ok) throw new Error('Failed to fetch AI Horde image.');
+          const imgBuf = await imgRes.arrayBuffer();
+          const imgType = imgRes.headers.get('content-type') || 'image/webp';
           return res.json({
             success: true,
-            imageUrl: hfResult.imageUrl,
-            provider: 'Hugging Face (Auto-Fallback)',
-            modelUsed: hfResult.modelUsed,
-            dimensions: { width: safeWidth, height: safeHeight },
+            imageUrl: `data:${imgType};base64,${Buffer.from(imgBuf).toString('base64')}`,
+            provider: 'AI Horde Community (100% Free)',
+            modelUsed: stData.generations[0].model || 'Community SDXL/SD',
+            dimensions: { width: hordeW, height: hordeH },
             seed: currentSeed,
           });
         }
+        return res.json({
+          success: true,
+          imageUrl: genImg.startsWith('data:') ? genImg : `data:image/webp;base64,${genImg}`,
+          provider: 'AI Horde Community (100% Free)',
+          modelUsed: stData.generations[0].model || 'Community SDXL/SD',
+          dimensions: { width: hordeW, height: hordeH },
+          seed: currentSeed,
+        });
       }
-      return res.status(402).json({
-        success: false,
-        error:
-          'Pollinations blocked anonymous cloud requests (HTTP 402: Payment Required). Add a FREE HF_TOKEN (huggingface.co/settings/tokens) or FREE POLLINATIONS_API_KEY (enter.pollinations.ai) in Environment Secrets.',
-        code: 'POLLINATIONS_PAYMENT_REQUIRED',
-      });
     }
 
-    if (!response.ok) {
-      throw new Error(`Open-source provider returned status ${response.status}: ${response.statusText}`);
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.startsWith('image/')) {
-      throw new Error(`Unexpected non-image response type: ${contentType}`);
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    if (!arrayBuffer || arrayBuffer.byteLength < 500) {
-      throw new Error('Image response payload was empty or incomplete.');
-    }
-
-    const base64Data = Buffer.from(arrayBuffer).toString('base64');
-    const dataUrl = `data:${contentType};base64,${base64Data}`;
-
-    return res.json({
-      success: true,
-      imageUrl: dataUrl,
-      provider: pollinationsKey ? 'Pollinations.ai (FLUX.1)' : 'Pollinations.ai (Free Open-Source)',
-      modelUsed: `FLUX.1 (${pollinationsModel})`,
-      dimensions: { width: safeWidth, height: safeHeight },
-      seed: currentSeed,
+    return res.status(202).json({
+      success: false,
+      code: 'AI_HORDE_PENDING',
+      pendingHordeId: jobId,
+      queuePosition: latestStatus?.queue_position ?? 0,
+      waitTime: latestStatus?.wait_time ?? 15,
+      dimensions: { width: hordeW, height: hordeH },
+      error: 'Community GPU is still rendering your image...',
     });
   } catch (error: any) {
     console.error('Free open-source generation error:', error?.message || error);
-    const isTimeout = error?.name === 'AbortError';
-
-    // Never return fake results on failure. Provide an honest, clear diagnostic.
     return res.status(503).json({
       success: false,
-      error: isTimeout
-        ? 'The free open-source image model timed out after 40 seconds. The server might be experiencing heavy traffic. You can try again or use our pre-built Bharat templates and custom gradients.'
-        : `Free image generation failed: ${error?.message || 'Server unreachable'}. All vector design, Bengali text editing, and logo features remain 100% operational without an AI API.`,
-      code: isTimeout ? 'TIMEOUT' : 'SERVICE_UNAVAILABLE',
+      error: `Free image generation failed: ${error?.message || 'Server unreachable'}. All vector design, Bengali text editing, and logo features remain 100% operational without an AI API.`,
+      code: 'SERVICE_UNAVAILABLE',
     });
   }
 });

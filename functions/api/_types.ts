@@ -1,4 +1,12 @@
+export interface CloudflareAiBinding {
+  run: (
+    model: string,
+    inputs: Record<string, unknown>
+  ) => Promise<{ image?: string } | ReadableStream | ArrayBuffer | Uint8Array>;
+}
+
 export interface CloudflareEnv {
+  AI?: CloudflareAiBinding;
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
   POLLINATIONS_API_KEY?: string;
@@ -27,7 +35,7 @@ export function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+export function arrayBufferToBase64(buffer: ArrayBufferLike): string {
   const bytes = new Uint8Array(buffer);
   const chunkSize = 0x8000;
   let binary = '';

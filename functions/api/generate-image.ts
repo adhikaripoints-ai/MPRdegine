@@ -4,7 +4,7 @@ interface GenerateImageBody {
   prompt?: string;
   width?: number;
   height?: number;
-  provider?: 'auto' | 'pollinations' | 'openai' | 'huggingface';
+  provider?: 'auto' | 'free' | 'cloudflare' | 'aihorde' | 'pollinations' | 'openai' | 'huggingface';
   model?: string;
   seed?: number;
 }
@@ -315,6 +315,178 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
     }
   };
 
+  // Helper: Run Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell - 10,000 free Neurons/day)
+  const runCloudflareWorkersAi = async (): Promise<Response | null> => {
+    if (!env.AI || typeof env.AI.run !== 'function') return null;
+    try {
+      const result = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
+        prompt: cleanPrompt,
+        steps: 4,
+      });
+
+      if (result && typeof result === 'object' && 'image' in result && typeof result.image === 'string') {
+        const b64 = result.image.startsWith('data:')
+          ? result.image
+          : `data:image/jpeg;base64,${result.image}`;
+        return jsonResponse({
+          success: true,
+          imageUrl: b64,
+          provider: 'Cloudflare Workers AI (Free)',
+          modelUsed: '@cf/black-forest-labs/flux-1-schnell',
+          dimensions: { width: safeWidth, height: safeHeight },
+          seed: currentSeed,
+        });
+      }
+
+      if (result instanceof ArrayBuffer || result instanceof Uint8Array) {
+        const buf =
+          result instanceof Uint8Array
+            ? result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength)
+            : result;
+        return jsonResponse({
+          success: true,
+          imageUrl: `data:image/png;base64,${arrayBufferToBase64(buf)}`,
+          provider: 'Cloudflare Workers AI (Free)',
+          modelUsed: '@cf/black-forest-labs/flux-1-schnell',
+          dimensions: { width: safeWidth, height: safeHeight },
+          seed: currentSeed,
+        });
+      }
+
+      if (result && typeof (result as ReadableStream).getReader === 'function') {
+        const buf = await new Response(result as ReadableStream).arrayBuffer();
+        return jsonResponse({
+          success: true,
+          imageUrl: `data:image/png;base64,${arrayBufferToBase64(buf)}`,
+          provider: 'Cloudflare Workers AI (Free)',
+          modelUsed: '@cf/black-forest-labs/flux-1-schnell',
+          dimensions: { width: safeWidth, height: safeHeight },
+          seed: currentSeed,
+        });
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Helper: Run AI Horde (100% Free Community GPU, Zero Key & Zero Credit Card Required)
+  const runAiHorde = async (): Promise<Response> => {
+    // Keep pixel area within anonymous 512x512 limit, multiples of 64
+    let hordeW = 512;
+    let hordeH = 512;
+    if (safeWidth > safeHeight * 1.3) {
+      hordeW = 512;
+      hordeH = 320;
+    } else if (safeHeight > safeWidth * 1.3) {
+      hordeW = 320;
+      hordeH = 512;
+    } else if (safeWidth > safeHeight * 1.1) {
+      hordeW = 512;
+      hordeH = 384;
+    } else if (safeHeight > safeWidth * 1.1) {
+      hordeW = 384;
+      hordeH = 512;
+    }
+
+    try {
+      const submitRes = await fetch('https://stablehorde.net/api/v2/generate/async', {
+        method: 'POST',
+        headers: {
+          apikey: '0000000000',
+          'Content-Type': 'application/json',
+          'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev',
+        },
+        body: JSON.stringify({
+          prompt: cleanPrompt,
+          params: {
+            width: hordeW,
+            height: hordeH,
+            steps: 20,
+            n: 1,
+            sampler_name: 'k_euler_a',
+          },
+          nsfw: false,
+          censor_nsfw: true,
+          r2: true,
+        }),
+      });
+
+      const submitJson: any = await submitRes.json().catch(() => null);
+      if (!submitRes.ok || !submitJson?.id) {
+        throw new Error(submitJson?.message || `AI Horde returned status ${submitRes.status}`);
+      }
+
+      const jobId = submitJson.id as string;
+      let latestStatus: any = null;
+
+      // Poll up to 7 times (~16s) server-side; if still queued, hand off jobId to browser polling
+      for (let i = 0; i < 7; i++) {
+        await new Promise((r) => setTimeout(r, 2300));
+        const stRes = await fetch(`https://stablehorde.net/api/v2/generate/status/${jobId}`, {
+          headers: { 'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev' },
+        });
+        if (!stRes.ok) continue;
+        const stData: any = await stRes.json().catch(() => null);
+        latestStatus = stData;
+
+        if (stData?.faulted) {
+          throw new Error('Community GPU worker faulted while generating image.');
+        }
+
+        const genImg: string | undefined = stData?.generations?.[0]?.img;
+        if (stData?.done && genImg) {
+          if (genImg.startsWith('http')) {
+            const imgRes = await fetch(genImg);
+            if (!imgRes.ok) throw new Error('Failed to download AI Horde image.');
+            const imgBuf = await imgRes.arrayBuffer();
+            const imgType = imgRes.headers.get('content-type') || 'image/webp';
+            return jsonResponse({
+              success: true,
+              imageUrl: `data:${imgType};base64,${arrayBufferToBase64(imgBuf)}`,
+              provider: 'AI Horde Community (100% Free)',
+              modelUsed: stData.generations[0].model || 'Community SDXL/SD',
+              dimensions: { width: hordeW, height: hordeH },
+              seed: currentSeed,
+            });
+          }
+          const dataUrl = genImg.startsWith('data:') ? genImg : `data:image/webp;base64,${genImg}`;
+          return jsonResponse({
+            success: true,
+            imageUrl: dataUrl,
+            provider: 'AI Horde Community (100% Free)',
+            modelUsed: stData.generations[0].model || 'Community SDXL/SD',
+            dimensions: { width: hordeW, height: hordeH },
+            seed: currentSeed,
+          });
+        }
+      }
+
+      // Still queued/processing: let browser continue polling the free CORS-enabled AI Horde status endpoint
+      return jsonResponse(
+        {
+          success: false,
+          code: 'AI_HORDE_PENDING',
+          pendingHordeId: jobId,
+          queuePosition: latestStatus?.queue_position ?? 0,
+          waitTime: latestStatus?.wait_time ?? 15,
+          dimensions: { width: hordeW, height: hordeH },
+          error: 'Community GPU is still rendering your image...',
+        },
+        202
+      );
+    } catch (err: any) {
+      return jsonResponse(
+        {
+          success: false,
+          error: `Free Community AI failed: ${err?.message || 'Service busy'}. Try again in a few seconds.`,
+          code: 'AI_HORDE_FAILED',
+        },
+        503
+      );
+    }
+  };
+
   // Explicit provider routing
   if (provider === 'openai') {
     return runOpenAI();
@@ -322,106 +494,76 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
   if (provider === 'huggingface') {
     return runHuggingFace();
   }
+  if (provider === 'cloudflare') {
+    const cfRes = await runCloudflareWorkersAi();
+    if (cfRes) return cfRes;
+    return runAiHorde();
+  }
+  if (provider === 'aihorde') {
+    return runAiHorde();
+  }
 
   const pollinationsKey = env.POLLINATIONS_API_KEY?.trim();
-  const hfToken = (env.HF_TOKEN || env.HUGGINGFACE_API_KEY)?.trim();
-  const openaiKey = env.OPENAI_API_KEY?.trim();
 
-  // If 'auto' mode and Pollinations key is absent while HF_TOKEN is configured, use HF first
-  if (provider === 'auto' && !pollinationsKey && hfToken) {
-    return runHuggingFace();
+  // For 'auto' / 'free' mode:
+  // 1. Try Cloudflare Workers AI (if bound - instant & 10k neurons/day free!)
+  if (provider === 'auto' || provider === 'free') {
+    const cfRes = await runCloudflareWorkersAi();
+    if (cfRes) return cfRes;
   }
 
-  // 3. POLLINATIONS.AI ROUTE (Uses gen.pollinations.ai when POLLINATIONS_API_KEY is present, else legacy endpoint)
-  try {
-    const pollinationsModel =
-      model === 'turbo' ? 'turbo' : model === 'flux-realism' ? 'flux-realism' : 'flux';
-    const encodedPrompt = encodeURIComponent(cleanPrompt);
-    const w = Math.min(safeWidth, 1280);
-    const h = Math.min(safeHeight, 1280);
+  // 2. Try Pollinations if explicitly selected OR if POLLINATIONS_API_KEY is set
+  if (provider === 'pollinations' || pollinationsKey) {
+    try {
+      const pollinationsModel =
+        model === 'turbo' ? 'turbo' : model === 'flux-realism' ? 'flux-realism' : 'flux';
+      const encodedPrompt = encodeURIComponent(cleanPrompt);
+      const w = Math.min(safeWidth, 1280);
+      const h = Math.min(safeHeight, 1280);
 
-    const pollinationsUrl = pollinationsKey
-      ? `https://gen.pollinations.ai/image/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`
-      : `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`;
+      const pollinationsUrl = pollinationsKey
+        ? `https://gen.pollinations.ai/image/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`
+        : `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${w}&height=${h}&model=${pollinationsModel}&nologo=true&seed=${currentSeed}`;
 
-    const headers: Record<string, string> = {
-      Accept: 'image/jpeg, image/png, image/webp, */*',
-      'User-Agent': 'BharatDesign/2.0',
-    };
-    if (pollinationsKey) {
-      headers.Authorization = `Bearer ${pollinationsKey}`;
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 40000);
-
-    const response = await fetch(pollinationsUrl, {
-      signal: controller.signal,
-      headers,
-    });
-
-    clearTimeout(timeout);
-
-    if (response.status === 402 || response.status === 401 || response.status === 403) {
-      // Try configured free/paid fallbacks before returning 402
-      if (hfToken) {
-        return runHuggingFace();
+      const headers: Record<string, string> = {
+        Accept: 'image/jpeg, image/png, image/webp, */*',
+        'User-Agent': 'BharatDesign/2.0',
+      };
+      if (pollinationsKey) {
+        headers.Authorization = `Bearer ${pollinationsKey}`;
       }
-      if (openaiKey) {
-        return runOpenAI();
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+
+      const response = await fetch(pollinationsUrl, {
+        signal: controller.signal,
+        headers,
+      });
+
+      clearTimeout(timeout);
+
+      if (response.ok) {
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.startsWith('image/')) {
+          const arrayBuffer = await response.arrayBuffer();
+          if (arrayBuffer && arrayBuffer.byteLength >= 500) {
+            return jsonResponse({
+              success: true,
+              imageUrl: `data:${contentType};base64,${arrayBufferToBase64(arrayBuffer)}`,
+              provider: pollinationsKey ? 'Pollinations.ai (FLUX.1)' : 'Pollinations.ai (Free Open-Source)',
+              modelUsed: `FLUX.1 (${pollinationsModel})`,
+              dimensions: { width: safeWidth, height: safeHeight },
+              seed: currentSeed,
+            });
+          }
+        }
       }
-      return jsonResponse(
-        {
-          success: false,
-          error:
-            'Pollinations blocked anonymous cloud requests (HTTP 402: Payment Required). Add a FREE HF_TOKEN (huggingface.co/settings/tokens) or FREE POLLINATIONS_API_KEY (enter.pollinations.ai) in Cloudflare Pages Variables & Secrets and redeploy.',
-          code: 'POLLINATIONS_PAYMENT_REQUIRED',
-        },
-        402
-      );
+    } catch {
+      // Fall through cleanly to zero-key free AI Horde
     }
-
-    if (!response.ok) {
-      throw new Error(`Open-source provider returned status ${response.status}: ${response.statusText}`);
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.startsWith('image/')) {
-      throw new Error(`Unexpected non-image response type: ${contentType}`);
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    if (!arrayBuffer || arrayBuffer.byteLength < 500) {
-      throw new Error('Image response payload was empty or incomplete.');
-    }
-
-    const base64Data = arrayBufferToBase64(arrayBuffer);
-    return jsonResponse({
-      success: true,
-      imageUrl: `data:${contentType};base64,${base64Data}`,
-      provider: pollinationsKey ? 'Pollinations.ai (FLUX.1)' : 'Pollinations.ai (Free Open-Source)',
-      modelUsed: `FLUX.1 (${pollinationsModel})`,
-      dimensions: { width: safeWidth, height: safeHeight },
-      seed: currentSeed,
-    });
-  } catch (error: any) {
-    // Try HF / OpenAI fallback on network error as well
-    if (hfToken) {
-      return runHuggingFace();
-    }
-    if (openaiKey) {
-      return runOpenAI();
-    }
-    const isTimeout = error?.name === 'AbortError';
-    return jsonResponse(
-      {
-        success: false,
-        error: isTimeout
-          ? 'The free open-source image model timed out after 40 seconds. You can try again or use curated templates.'
-          : `Free image generation failed: ${error?.message || 'Server unreachable'}. All vector design, text editing, QR code, and logo features remain 100% operational without an AI API.`,
-        code: isTimeout ? 'TIMEOUT' : 'SERVICE_UNAVAILABLE',
-      },
-      503
-    );
   }
+
+  // 3. Universal 100% Free Community GPU Fallback (AI Horde - zero key, zero credits needed!)
+  return runAiHorde();
 };

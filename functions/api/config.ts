@@ -4,6 +4,18 @@ export const onRequestGet = async ({ env }: CloudflarePagesContext) => {
   return jsonResponse({
     status: 'ok',
     providers: {
+      cloudflareAi: {
+        name: 'Cloudflare Workers AI (FLUX.1 Schnell)',
+        configured: Boolean(env.AI && typeof env.AI.run === 'function'),
+        free: true,
+        requiresKey: false,
+      },
+      aihorde: {
+        name: 'AI Horde Community (100% Free, Zero Key)',
+        configured: true,
+        free: true,
+        requiresKey: false,
+      },
       pollinations: {
         name: 'Pollinations Open-Source (FLUX.1 Schnell)',
         configured: true,
