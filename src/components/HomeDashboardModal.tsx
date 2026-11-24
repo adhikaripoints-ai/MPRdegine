@@ -221,7 +221,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                 </div>
                 <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
                   <span className="text-yellow-300 font-medium">Pure Vector SVG</span>
-                  <span>PNG & SVG Export</span>
+                  <span>PNG, PDF & SVG Export</span>
                 </div>
               </div>
 

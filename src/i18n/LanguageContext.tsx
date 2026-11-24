@@ -144,9 +144,9 @@ export const UI_TRANSLATIONS = {
     },
     logoTitle: { en: '3. AI & Vector Logo Maker', hi: '३. AI और वेक्टर लोगो मेकर', bn: '৩. AI ও ভেক্টর লোগো মেকার' },
     logoDesc: {
-      en: 'Craft heritage seals, festive emblems, or modern vector logos in 3 languages. Export in crisp SVG & PNG.',
-      hi: 'पारंपरिक मुहर या आधुनिक वेक्टर लोगो 3 भाषाओं में बनाएँ। SVG और PNG में तुरंत डाउनलोड करें।',
-      bn: 'ঐতিহ্যবাহী সিল বা মডার্ন ভেক্টর লোগো ৩ ভাষায় তৈরি করুন। SVG ও PNG ফরম্যাটে এক্সপোর্ট করুন।',
+      en: 'Craft heritage seals, festive emblems, or modern vector logos in 3 languages. Export in crisp SVG, PNG & PDF.',
+      hi: 'पारंपरिक मुहर या आधुनिक वेक्टर लोगो 3 भाषाओं में बनाएँ। SVG, PNG और PDF में तुरंत डाउनलोड करें।',
+      bn: 'ঐতিহ্যবাহী সিল বা মডার্ন ভেক্টর লোগো ৩ ভাষায় তৈরি করুন। SVG, PNG ও PDF ফরম্যাটে এক্সপোর্ট করুন।',
     },
     adTitle: { en: '4. Business Ad Maker', hi: '४. विज्ञापन पोस्टर मेकर', bn: '৪. বিজ্ঞাপন ও পোস্টার মেকার' },
     adDesc: {

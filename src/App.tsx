@@ -1159,6 +1159,7 @@ export default function App() {
         onClose={() => setIsExportOpen(false)}
         project={project}
         svgRef={svgRef}
+        onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
       />
 
       {/* Bharat QR Code Generator Modal */}
