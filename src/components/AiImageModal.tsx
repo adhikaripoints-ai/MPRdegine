@@ -210,6 +210,69 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     return null;
   };
 
+  const submitAndPollBrowserAiHorde = async (
+    cleanPrompt: string,
+    width: number,
+    height: number
+  ): Promise<{ imageUrl: string; modelUsed: string }> => {
+    let hordeW = 512;
+    let hordeH = 512;
+    if (width > height * 1.3) {
+      hordeW = 512;
+      hordeH = 320;
+    } else if (height > width * 1.3) {
+      hordeW = 320;
+      hordeH = 512;
+    } else if (width > height * 1.1) {
+      hordeW = 512;
+      hordeH = 384;
+    } else if (height > width * 1.1) {
+      hordeW = 384;
+      hordeH = 512;
+    }
+
+    setStatusNotice(
+      pickText(lang, {
+        en: 'Connecting via your browser to Free Community GPU...',
+        hi: 'सीधे ब्राउज़र से मुफ़्त कम्युनिटी GPU से जुड़ रहे हैं...',
+        bn: 'সরাসরি আপনার ব্রাউজার দিয়ে ফ্রি কমিউনিটি GPU-তে যুক্ত হচ্ছে...',
+      })
+    );
+
+    const submitRes = await fetch('https://stablehorde.net/api/v2/generate/async', {
+      method: 'POST',
+      headers: {
+        apikey: '0000000000',
+        'Content-Type': 'application/json',
+        'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev',
+      },
+      body: JSON.stringify({
+        prompt: cleanPrompt,
+        params: { width: hordeW, height: hordeH, steps: 20, n: 1, sampler_name: 'k_euler_a' },
+        nsfw: false,
+        censor_nsfw: true,
+        r2: true,
+      }),
+    });
+
+    const submitJson: any = await submitRes.json().catch(() => null);
+    if (!submitRes.ok || !submitJson?.id) {
+      throw new Error(submitJson?.message || `Community GPU returned status ${submitRes.status}`);
+    }
+
+    const res = await pollAiHordeFromBrowser(submitJson.id, 1, 15);
+    if (!res) {
+      throw new Error(
+        pickText(lang, {
+          en: 'Community GPU queue took longer than expected. Please try again, or bind Cloudflare Workers AI ("AI") for instant 3-second generation.',
+          hi: 'कम्युनिटी GPU कतार व्यस्त है। पुनः प्रयास करें या तुरंत इमेज के लिए Cloudflare Workers AI ("AI") जोड़ें।',
+          bn: 'কমিউনিটি GPU এখন একটু ব্যস্ত আছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা ৩ সেকেন্ডে ছবি পেতে Cloudflare-এ Workers AI ("AI") যোগ করুন।',
+        })
+      );
+    }
+    return res;
+  };
+
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
 
@@ -258,6 +321,18 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
       }
 
       if (!response.ok || !data.success) {
+        // Cloud server IPs (Cloudflare / Cloud Run) can hit AI Horde IP abuse timeouts.
+        // Automatically retry directly from the user's own browser IP!
+        if (provider === 'auto') {
+          const browserResult = await submitAndPollBrowserAiHorde(
+            prompt.trim(),
+            currentRatioObj.width,
+            currentRatioObj.height
+          );
+          setGeneratedImage(browserResult.imageUrl);
+          setModelInfo(`Model: ${browserResult.modelUsed} · AI Horde (Browser Direct Free)`);
+          return;
+        }
         throw new Error(data.error || 'Failed to generate image from model provider.');
       }
 
