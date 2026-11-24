@@ -14,6 +14,14 @@ import {
   Lock,
   Unlock,
   ChevronDown,
+  AlignHorizontalJustifyStart,
+  AlignHorizontalJustifyCenter,
+  AlignHorizontalJustifyEnd,
+  AlignVerticalJustifyStart,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  ArrowUpToLine,
+  ArrowDownToLine,
 } from 'lucide-react';
 
 interface LayerInspectorProps {
@@ -23,6 +31,7 @@ interface LayerInspectorProps {
   onDuplicateLayer: (layerId: string) => void;
   onUpdateBackground: (bg: BackgroundConfig) => void;
   onOpenAiGenerator: () => void;
+  onReorderLayers?: (startIndex: number, endIndex: number) => void;
 }
 
 const INDIC_PALETTE = [
@@ -56,6 +65,7 @@ export const LayerInspector: React.FC<LayerInspectorProps> = ({
   onDuplicateLayer,
   onUpdateBackground,
   onOpenAiGenerator,
+  onReorderLayers,
 }) => {
   const { lang, t } = useLanguage();
   const [showKeyboardHelper, setShowKeyboardHelper] = useState(false);
@@ -118,6 +128,52 @@ export const LayerInspector: React.FC<LayerInspectorProps> = ({
                   {grad.name}
                 </span>
               </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Solid Background Color */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-slate-300">
+              {t(UI_TRANSLATIONS.inspector.solidBgColor)}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="color"
+                value={project.background.color || '#0f172a'}
+                onChange={(e) =>
+                  onUpdateBackground({
+                    ...project.background,
+                    type: 'solid',
+                    color: e.target.value,
+                    imageUrl: undefined,
+                  })
+                }
+                className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
+              />
+              <span className="font-mono text-slate-400 text-[11px]">
+                {project.background.color || '#0F172A'}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {['#FFFBEB', '#FFFFFF', '#0F172A', '#450A0A', '#064E3B', '#1E1B4B', '#FFF7ED', '#18181B'].map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() =>
+                  onUpdateBackground({
+                    ...project.background,
+                    type: 'solid',
+                    color: hex,
+                    imageUrl: undefined,
+                  })
+                }
+                className="w-6 h-6 rounded-lg border border-slate-700 hover:scale-110 transition-transform cursor-pointer"
+                style={{ backgroundColor: hex }}
+                title={hex}
+              />
             ))}
           </div>
         </div>
@@ -219,6 +275,139 @@ export const LayerInspector: React.FC<LayerInspectorProps> = ({
           </button>
         </div>
       </div>
+
+      {/* 1-Click Canvas Alignment & Z-Order */}
+      {(() => {
+        const layerIndex = project.layers.findIndex((l) => l.id === selectedLayer.id);
+        const alignLayer = (pos: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom') => {
+          if (selectedLayer.locked) return;
+          const isTxt = selectedLayer.type === 'text';
+          let nextX = selectedLayer.x;
+          let nextY = selectedLayer.y;
+          const margin = 36;
+
+          if (pos === 'left') {
+            nextX = isTxt ? margin : margin;
+            if (isTxt) {
+              onUpdateLayer({ ...(selectedLayer as TextLayer), textAlign: 'left', x: margin });
+              return;
+            }
+          } else if (pos === 'centerX') {
+            nextX = isTxt
+              ? Math.round(project.width / 2)
+              : Math.round((project.width - (selectedLayer.width || 0)) / 2);
+            if (isTxt) {
+              onUpdateLayer({ ...(selectedLayer as TextLayer), textAlign: 'center', x: nextX });
+              return;
+            }
+          } else if (pos === 'right') {
+            nextX = isTxt
+              ? project.width - margin
+              : Math.round(project.width - (selectedLayer.width || 0) - margin);
+            if (isTxt) {
+              onUpdateLayer({ ...(selectedLayer as TextLayer), textAlign: 'right', x: nextX });
+              return;
+            }
+          } else if (pos === 'top') {
+            nextY = isTxt ? margin + 24 : margin;
+          } else if (pos === 'centerY') {
+            nextY = isTxt
+              ? Math.round(project.height / 2)
+              : Math.round((project.height - (selectedLayer.height || 0)) / 2);
+          } else if (pos === 'bottom') {
+            nextY = isTxt
+              ? project.height - margin - 24
+              : Math.round(project.height - (selectedLayer.height || 0) - margin);
+          }
+
+          onUpdateLayer({ ...selectedLayer, x: nextX, y: nextY });
+        };
+
+        return (
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-medium text-slate-400">
+              {t(UI_TRANSLATIONS.inspector.canvasAlignment)}
+            </div>
+            <div className="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button
+                type="button"
+                onClick={() => alignLayer('left')}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
+                title="Align Left on Canvas"
+              >
+                <AlignHorizontalJustifyStart className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => alignLayer('centerX')}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
+                title="Center Horizontally"
+              >
+                <AlignHorizontalJustifyCenter className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => alignLayer('right')}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
+                title="Align Right on Canvas"
+              >
+                <AlignHorizontalJustifyEnd className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onReorderLayers && layerIndex >= 0 && layerIndex < project.layers.length - 1) {
+                    onReorderLayers(layerIndex, project.layers.length - 1);
+                  }
+                }}
+                disabled={!onReorderLayers || layerIndex >= project.layers.length - 1}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                title="Bring to Front"
+              >
+                <ArrowUpToLine className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => alignLayer('top')}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
+                title="Align Top on Canvas"
+              >
+                <AlignVerticalJustifyStart className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => alignLayer('centerY')}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
+                title="Center Vertically"
+              >
+                <AlignVerticalJustifyCenter className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => alignLayer('bottom')}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
+                title="Align Bottom on Canvas"
+              >
+                <AlignVerticalJustifyEnd className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onReorderLayers && layerIndex > 0) {
+                    onReorderLayers(layerIndex, 0);
+                  }
+                }}
+                disabled={!onReorderLayers || layerIndex <= 0}
+                className="py-1.5 flex items-center justify-center rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                title="Send to Back"
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* TEXT SPECIFIC CONTROLS */}
       {isText && textLayer && (

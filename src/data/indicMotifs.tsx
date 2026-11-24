@@ -404,4 +404,70 @@ export const INDIC_MOTIFS: Record<string, MotifDef> = {
       </g>
     ),
   },
+
+  gold_ribbon_seal: {
+    key: 'gold_ribbon_seal',
+    name: 'Award Gold Ribbon Seal',
+    nameBengali: 'স্বর্ণপদক ও রিবন সিল',
+    nameHindi: 'स्वर्ण पदक व रिबन मुहर',
+    category: 'decorative',
+    viewBox: '0 0 100 120',
+    render: (fill) => (
+      <g>
+        {/* Two bottom ribbons */}
+        <path d="M35 66 L24 114 L40 102 L48 116 L50 72 Z" fill={fill || '#D97706'} opacity="0.85" />
+        <path d="M65 66 L76 114 L60 102 L52 116 L50 72 Z" fill={fill || '#B45309'} opacity="0.95" />
+        {/* Scalloped outer seal */}
+        <path
+          d="M50 8 L57 17 L68 13 L71 24 L83 25 L82 36 L91 43 L85 53 L90 64 L80 70 L80 81 L69 83 L63 92 L53 89 L45 96 L38 88 L27 91 L23 80 L13 78 L15 67 L8 59 L14 49 L10 38 L20 33 L21 22 L32 21 L37 12 L47 16 Z"
+          fill={fill || '#F59E0B'}
+          stroke="#FEF08A"
+          strokeWidth="2"
+        />
+        <circle cx="50" cy="52" r="24" fill="#FFFBEB" fillOpacity="0.92" stroke={fill || '#B45309'} strokeWidth="2.5" />
+        <polygon
+          points="50,35 55,46 67,47 58,55 60,67 50,61 40,67 42,55 33,47 45,46"
+          fill={fill || '#D97706'}
+        />
+      </g>
+    ),
+  },
+
+  corner_alpona: {
+    key: 'corner_alpona',
+    name: 'Corner Floral Alpona',
+    nameBengali: 'কর্নার আলপনা ফুল',
+    nameHindi: 'कोने की अल्पना बेल',
+    category: 'decorative',
+    viewBox: '0 0 100 100',
+    render: (fill) => (
+      <g fill="none" stroke={fill || '#F59E0B'} strokeWidth="2.5" strokeLinecap="round">
+        <path d="M8 92 V18 C8 12, 12 8, 18 8 H92" strokeWidth="3.5" />
+        <path d="M16 78 V24 C16 18, 18 16, 24 16 H78" strokeOpacity="0.65" />
+        <circle cx="24" cy="24" r="5" fill={fill || '#F59E0B'} />
+        <path d="M29 24 C42 20, 48 26, 56 20" />
+        <path d="M24 29 C20 42, 26 48, 20 56" />
+        <circle cx="62" cy="19" r="3" fill={fill || '#F59E0B'} />
+        <circle cx="19" cy="62" r="3" fill={fill || '#F59E0B'} />
+      </g>
+    ),
+  },
+
+  auspicious_crest: {
+    key: 'auspicious_crest',
+    name: 'Subho Mangalam Crest',
+    nameBengali: 'শুভ মাঙ্গলিক প্রতীক',
+    nameHindi: 'शुभ मांगलिक प्रतीक',
+    category: 'festive',
+    viewBox: '0 0 120 100',
+    render: (fill) => (
+      <g>
+        <path d="M12 50 C28 32, 42 32, 54 50 C42 68, 28 68, 12 50 Z" fill={fill || '#D97706'} fillOpacity="0.25" stroke={fill || '#D97706'} strokeWidth="2.5" />
+        <path d="M108 50 C92 32, 78 32, 66 50 C78 68, 92 68, 108 50 Z" fill={fill || '#D97706'} fillOpacity="0.25" stroke={fill || '#D97706'} strokeWidth="2.5" />
+        <circle cx="60" cy="50" r="22" fill={fill || '#B45309'} stroke="#FEF08A" strokeWidth="2.5" />
+        <circle cx="60" cy="50" r="14" fill="none" stroke="#FEF08A" strokeWidth="1.5" strokeDasharray="3 2" />
+        <circle cx="60" cy="50" r="5" fill="#FEF08A" />
+      </g>
+    ),
+  },
 };

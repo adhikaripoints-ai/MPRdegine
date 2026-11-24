@@ -13,6 +13,8 @@ import {
   UserCheck,
   ShieldAlert,
   IdCard,
+  Award,
+  FolderOpen,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -27,6 +29,8 @@ interface HeaderProps {
   onOpenLogoWizard: () => void;
   onOpenAdWizard: () => void;
   onOpenIdCardWizard?: () => void;
+  onOpenCertificateWizard?: () => void;
+  onOpenSavedProjects?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -41,6 +45,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenLogoWizard,
   onOpenAdWizard,
   onOpenIdCardWizard,
+  onOpenCertificateWizard,
+  onOpenSavedProjects,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -143,6 +149,18 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
+        {onOpenCertificateWizard && (
+          <button
+            onClick={onOpenCertificateWizard}
+            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              currentMode === 'certificate' ? 'text-amber-400 font-semibold' : ''
+            }`}
+          >
+            <Award className="w-3.5 h-3.5 text-amber-400" />
+            <span>{t(UI_TRANSLATIONS.header.certMaker)}</span>
+          </button>
+        )}
+
         <button
           onClick={onOpenTemplates}
           className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
@@ -194,6 +212,18 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           ))}
         </div>
+
+        {onOpenSavedProjects && (
+          <button
+            type="button"
+            onClick={onOpenSavedProjects}
+            className="px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400 hover:text-amber-300"
+            title={t(UI_TRANSLATIONS.header.myDesigns)}
+          >
+            <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden xl:inline">{t(UI_TRANSLATIONS.header.myDesigns)}</span>
+          </button>
+        )}
 
         {isAdmin && (
           <button

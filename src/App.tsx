@@ -26,6 +26,8 @@ import { BannerWizardModal } from './components/BannerWizardModal';
 import { LogoWizardModal } from './components/LogoWizardModal';
 import { AdWizardModal } from './components/AdWizardModal';
 import { IdCardWizardModal } from './components/IdCardWizardModal';
+import { CertificateInviteWizardModal } from './components/CertificateInviteWizardModal';
+import { SavedProjectsModal } from './components/SavedProjectsModal';
 import { HomeDashboardModal } from './components/HomeDashboardModal';
 import { QrCodeModal } from './components/QrCodeModal';
 import { PricingModal } from './components/PricingModal';
@@ -50,6 +52,8 @@ import {
   UserCheck,
   ShieldAlert,
   IdCard,
+  Award,
+  FolderOpen,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -102,6 +106,8 @@ export default function App() {
   const [isLogoWizardOpen, setIsLogoWizardOpen] = useState(false);
   const [isAdWizardOpen, setIsAdWizardOpen] = useState(false);
   const [isIdCardWizardOpen, setIsIdCardWizardOpen] = useState(false);
+  const [isCertificateWizardOpen, setIsCertificateWizardOpen] = useState(false);
+  const [isSavedProjectsOpen, setIsSavedProjectsOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -526,6 +532,31 @@ export default function App() {
     setMobileTab('canvas');
   };
 
+  // Apply Wizard Generated Certificate / Invitation Card
+  const handleApplyCertificate = (certData: Partial<DesignProject>) => {
+    setProject((prev) => ({
+      ...prev,
+      ...certData,
+      id: `cert-${Date.now()}`,
+    } as DesignProject));
+    setCurrentMode('certificate');
+    setMobileTab('canvas');
+  };
+
+  // Load Saved Project from My Designs Library or .bharat.json
+  const handleLoadSavedProject = (loaded: DesignProject) => {
+    setProject(loaded);
+    setCurrentMode(loaded.mode || 'banner');
+    setMobileTab('canvas');
+  };
+
+  const handleRenameCurrentTitle = (newTitle: string) => {
+    setProjectLive((prev) => ({
+      ...prev,
+      title: newTitle,
+    }));
+  };
+
   // Apply Trilingual AI Copy to Design Layers
   const handleApplyAiCopy = (data: CopySuggestionPayload) => {
     const targetHeadline = data.headlineLocal || data.headlineBengali || data.headlineEnglish;
@@ -669,6 +700,8 @@ export default function App() {
         onOpenLogoWizard={() => setIsLogoWizardOpen(true)}
         onOpenAdWizard={() => setIsAdWizardOpen(true)}
         onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
+        onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
+        onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenAiCopy={() => setIsAiCopyOpen(true)}
         onOpenQrGenerator={() => setIsQrCodeOpen(true)}
@@ -774,6 +807,7 @@ export default function App() {
                 onDuplicateLayer={handleDuplicateLayer}
                 onUpdateBackground={handleUpdateBackground}
                 onOpenAiGenerator={() => setIsAiImageOpen(true)}
+                onReorderLayers={handleReorderLayers}
               />
             </div>
           </div>
@@ -848,12 +882,40 @@ export default function App() {
                   setMobileTab('canvas');
                   setIsIdCardWizardOpen(true);
                 }}
-                className="p-3 bg-gradient-to-br from-sky-500/15 to-amber-500/10 border border-sky-500/40 rounded-xl text-left hover:border-sky-400 transition-colors col-span-2"
+                className="p-3 bg-gradient-to-br from-sky-500/15 to-amber-500/10 border border-sky-500/40 rounded-xl text-left hover:border-sky-400 transition-colors"
               >
                 <IdCard className="w-4 h-4 text-sky-400 mb-1" />
                 <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.icardMaker)}</div>
                 <div className="text-[10px] text-sky-300">
-                  School · College · Employee ID · VIP Badge · ATM Visiting Card
+                  ID · VIP Badge · ATM Card
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
+                  setIsCertificateWizardOpen(true);
+                }}
+                className="p-3 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
+              >
+                <Award className="w-4 h-4 text-amber-400 mb-1" />
+                <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.certMaker)}</div>
+                <div className="text-[10px] text-amber-300">
+                  A4 Cert · Wedding · Puja
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
+                  setIsSavedProjectsOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-emerald-500/40 rounded-xl text-left hover:border-emerald-400 transition-colors col-span-2"
+              >
+                <FolderOpen className="w-4 h-4 text-emerald-400 mb-1" />
+                <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.myDesigns)}</div>
+                <div className="text-[10px] text-emerald-300">
+                  Save Multiple Projects · Export / Import .bharat.json Backup
                 </div>
               </button>
 
@@ -962,6 +1024,8 @@ export default function App() {
         onOpenLogoWizard={() => setIsLogoWizardOpen(true)}
         onOpenAdWizard={() => setIsAdWizardOpen(true)}
         onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
+        onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
+        onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenQrCode={() => setIsQrCodeOpen(true)}
       />
@@ -992,6 +1056,22 @@ export default function App() {
         isOpen={isIdCardWizardOpen}
         onClose={() => setIsIdCardWizardOpen(false)}
         onApplyIdCard={handleApplyIdCard}
+      />
+
+      {/* Certificate, Award & Invitation Card Studio Wizard */}
+      <CertificateInviteWizardModal
+        isOpen={isCertificateWizardOpen}
+        onClose={() => setIsCertificateWizardOpen(false)}
+        onApplyDesign={handleApplyCertificate}
+      />
+
+      {/* My Saved Designs Library & JSON Backup */}
+      <SavedProjectsModal
+        isOpen={isSavedProjectsOpen}
+        onClose={() => setIsSavedProjectsOpen(false)}
+        currentProject={project}
+        onLoadProject={handleLoadSavedProject}
+        onRenameCurrentTitle={handleRenameCurrentTitle}
       />
 
       {/* AI Image Generator Modal */}

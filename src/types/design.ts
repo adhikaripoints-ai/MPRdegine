@@ -1,13 +1,13 @@
 export type AppLanguage = 'en' | 'hi' | 'bn';
 
-export type DesignMode = 'text-to-image' | 'banner' | 'logo' | 'advertisement' | 'icard';
+export type DesignMode = 'text-to-image' | 'banner' | 'logo' | 'advertisement' | 'icard' | 'certificate';
 
 export type AspectPreset = {
   id: string;
   name: string;
   width: number;
   height: number;
-  category: 'banner' | 'social' | 'logo' | 'print' | 'square' | 'icard';
+  category: 'banner' | 'social' | 'logo' | 'print' | 'square' | 'icard' | 'certificate';
   labelBengali?: string;
   labelHindi?: string;
 };

@@ -11,6 +11,8 @@ import {
   QrCode,
   Crown,
   IdCard,
+  Award,
+  FolderOpen,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -23,6 +25,8 @@ interface HomeDashboardModalProps {
   onOpenLogoWizard: () => void;
   onOpenAdWizard: () => void;
   onOpenIdCardWizard?: () => void;
+  onOpenCertificateWizard?: () => void;
+  onOpenSavedProjects?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -35,6 +39,8 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenLogoWizard,
   onOpenAdWizard,
   onOpenIdCardWizard,
+  onOpenCertificateWizard,
+  onOpenSavedProjects,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -248,13 +254,13 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                     onClose();
                     onOpenIdCardWizard();
                   }}
-                  className="sm:col-span-2 group p-4 bg-gradient-to-r from-sky-500/10 via-slate-950 to-amber-500/10 border border-sky-500/40 hover:border-sky-400 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-sky-500/10 flex flex-col justify-between"
+                  className="group p-4 bg-gradient-to-r from-sky-500/10 via-slate-950 to-amber-500/10 border border-sky-500/40 hover:border-sky-400 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-sky-500/10 flex flex-col justify-between"
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/40 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                  <div className="space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/40 flex items-center justify-center group-hover:scale-105 transition-transform">
                       <IdCard className="w-5 h-5 text-sky-400" />
                     </div>
-                    <div className="flex-1">
+                    <div>
                       <h3 className="text-sm font-bold text-white group-hover:text-sky-300 transition-colors flex items-center justify-between gap-2">
                         <span>{t(UI_TRANSLATIONS.dashboard.icardTitle)}</span>
                         <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-sky-400 transition-colors shrink-0" />
@@ -264,11 +270,39 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                       </p>
                     </div>
                   </div>
-                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 flex-wrap gap-2">
-                    <span className="text-sky-300 font-semibold">
-                      School · College · Employee ID · VIP Badge · ATM Visiting Card
-                    </span>
-                    <span className="font-mono text-amber-300">CR80 · 3.5"×2" · Rotation · EN/HI/BN</span>
+                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="text-sky-300 font-medium">ID · VIP Badge · ATM Card</span>
+                    <span>CR80 Print Ready</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Card 6: Certificate & Invitation Card Studio */}
+              {onOpenCertificateWizard && (
+                <div
+                  onClick={() => {
+                    onClose();
+                    onOpenCertificateWizard();
+                  }}
+                  className="group p-4 bg-gradient-to-r from-amber-500/10 via-slate-950 to-rose-500/10 border border-amber-500/40 hover:border-amber-400 rounded-2xl transition-all cursor-pointer hover:shadow-xl hover:shadow-amber-500/10 flex flex-col justify-between"
+                >
+                  <div className="space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <Award className="w-5 h-5 text-amber-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors flex items-center justify-between gap-2">
+                        <span>{t(UI_TRANSLATIONS.dashboard.certTitle)}</span>
+                        <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0" />
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                        {t(UI_TRANSLATIONS.dashboard.certDesc)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="text-amber-300 font-medium">A4 Certs · Wedding · Puja</span>
+                    <span>Vector & QR</span>
                   </div>
                 </div>
               )}
@@ -362,20 +396,35 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950/70 gap-3">
-          <button
-            onClick={() => {
-              onClose();
-              onOpenTemplates();
-            }}
-            className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1.5"
-          >
-            <LayoutTemplate className="w-4 h-4" />
-            <span>{t(UI_TRANSLATIONS.dashboard.viewTemplates)}</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950/70 gap-3">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => {
+                onClose();
+                onOpenTemplates();
+              }}
+              className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <LayoutTemplate className="w-4 h-4" />
+              <span>{t(UI_TRANSLATIONS.dashboard.viewTemplates)}</span>
+            </button>
+
+            {onOpenSavedProjects && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenSavedProjects();
+                }}
+                className="text-xs text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <FolderOpen className="w-4 h-4" />
+                <span>{t(UI_TRANSLATIONS.header.myDesigns)}</span>
+              </button>
+            )}
+          </div>
           <button
             onClick={onClose}
-            className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md shadow-amber-500/20"
+            className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md shadow-amber-500/20 cursor-pointer"
           >
             {t(UI_TRANSLATIONS.dashboard.openWorkspace)}
           </button>

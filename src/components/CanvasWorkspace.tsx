@@ -4,7 +4,7 @@ import { INDIC_MOTIFS } from '../data/indicMotifs';
 import { parseCssGradientToSvg } from '../utils/gradient';
 import { generateQrSvgPath } from '../utils/qrcode';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
-import { ZoomIn, ZoomOut, Maximize2, Undo2, Redo2, Check, Keyboard, Share2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, Undo2, Redo2, Check, Keyboard, Share2, Grid3x3, Magnet } from 'lucide-react';
 
 interface CanvasWorkspaceProps {
   project: DesignProject;
@@ -44,6 +44,9 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
   const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<number>(0.85);
+  const [showGuides, setShowGuides] = useState<boolean>(false);
+  const [snapToCenter, setSnapToCenter] = useState<boolean>(true);
+  const [activeSnapLines, setActiveSnapLines] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number; layerX: number; layerY: number }>({
     x: 0,
@@ -107,8 +110,40 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
     const deltaX = svgCoords.x - dragStart.x;
     const deltaY = svgCoords.y - dragStart.y;
 
-    const newX = Math.round(dragStart.layerX + deltaX);
-    const newY = Math.round(dragStart.layerY + deltaY);
+    let newX = Math.round(dragStart.layerX + deltaX);
+    let newY = Math.round(dragStart.layerY + deltaY);
+    let snappedX = false;
+    let snappedY = false;
+
+    if (snapToCenter) {
+      const threshold = 12;
+      const canvasCenterX = Math.round(project.width / 2);
+      const canvasCenterY = Math.round(project.height / 2);
+
+      if (selectedLayer.type === 'text') {
+        if (Math.abs(newX - canvasCenterX) <= threshold) {
+          newX = canvasCenterX;
+          snappedX = true;
+        }
+        if (Math.abs(newY - canvasCenterY) <= threshold) {
+          newY = canvasCenterY;
+          snappedY = true;
+        }
+      } else {
+        const layerCenterX = newX + (selectedLayer.width || 0) / 2;
+        const layerCenterY = newY + (selectedLayer.height || 0) / 2;
+        if (Math.abs(layerCenterX - canvasCenterX) <= threshold) {
+          newX = Math.round(canvasCenterX - (selectedLayer.width || 0) / 2);
+          snappedX = true;
+        }
+        if (Math.abs(layerCenterY - canvasCenterY) <= threshold) {
+          newY = Math.round(canvasCenterY - (selectedLayer.height || 0) / 2);
+          snappedY = true;
+        }
+      }
+    }
+
+    setActiveSnapLines({ x: snappedX, y: snappedY });
 
     const updater = onLiveUpdateLayer || onUpdateLayer;
     updater({
@@ -121,6 +156,7 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
   const handlePointerUp = () => {
     if (isDragging) {
       setIsDragging(false);
+      setActiveSnapLines({ x: false, y: false });
       onDragEnd?.();
     }
   };
@@ -194,7 +230,36 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
           <span className="text-[11px]">{t(UI_TRANSLATIONS.workspace.fit)}</span>
         </button>
         <div className="w-[1px] h-3.5 bg-slate-800 mx-1 hidden sm:block" />
-        <span className="text-[11px] text-slate-400 hidden sm:inline">
+        <button
+          type="button"
+          onClick={() => setShowGuides((g) => !g)}
+          className={`p-1 rounded transition-colors flex items-center gap-1 cursor-pointer ${
+            showGuides
+              ? 'bg-sky-500/20 text-sky-300'
+              : 'hover:bg-slate-800 text-slate-400 hover:text-white'
+          }`}
+          title="Toggle Print Safe Margin & Grid Guides"
+        >
+          <Grid3x3 className="w-3.5 h-3.5" />
+          <span className="text-[11px] hidden md:inline">{t(UI_TRANSLATIONS.workspace.guides)}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSnapToCenter((s) => !s)}
+          className={`p-1 rounded transition-colors flex items-center gap-1 cursor-pointer ${
+            snapToCenter
+              ? 'bg-amber-500/20 text-amber-300'
+              : 'hover:bg-slate-800 text-slate-400 hover:text-white'
+          }`}
+          title="Toggle Smart Snap-to-Center"
+        >
+          <Magnet className="w-3.5 h-3.5" />
+          <span className="text-[11px] hidden md:inline">{t(UI_TRANSLATIONS.workspace.snap)}</span>
+        </button>
+
+        <div className="w-[1px] h-3.5 bg-slate-800 mx-1 hidden sm:block" />
+        <span className="text-[11px] text-slate-400 hidden sm:inline font-mono tabular-nums">
           {project.width} × {project.height} px
         </span>
 
@@ -396,6 +461,95 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
               );
             })}
           </svg>
+
+          {/* Non-exported Safe Margin, Grid & Snap Guides Overlay */}
+          {(showGuides || activeSnapLines.x || activeSnapLines.y) && (
+            <svg
+              viewBox={`0 0 ${project.width} ${project.height}`}
+              width={project.width * zoom}
+              height={project.height * zoom}
+              className="pointer-events-none absolute inset-0 w-full h-full"
+            >
+              {showGuides && (
+                <g opacity="0.55">
+                  {/* 4% Print Safe Margin */}
+                  <rect
+                    x={project.width * 0.04}
+                    y={project.height * 0.04}
+                    width={project.width * 0.92}
+                    height={project.height * 0.92}
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth={Math.max(project.width * 0.0015, 1.5)}
+                    strokeDasharray="8 6"
+                  />
+                  {/* Rule of Thirds */}
+                  <line
+                    x1={project.width / 3}
+                    y1={0}
+                    x2={project.width / 3}
+                    y2={project.height}
+                    stroke="#94A3B8"
+                    strokeWidth={1}
+                    strokeDasharray="4 6"
+                  />
+                  <line
+                    x1={(project.width * 2) / 3}
+                    y1={0}
+                    x2={(project.width * 2) / 3}
+                    y2={project.height}
+                    stroke="#94A3B8"
+                    strokeWidth={1}
+                    strokeDasharray="4 6"
+                  />
+                  <line
+                    x1={0}
+                    y1={project.height / 3}
+                    x2={project.width}
+                    y2={project.height / 3}
+                    stroke="#94A3B8"
+                    strokeWidth={1}
+                    strokeDasharray="4 6"
+                  />
+                  <line
+                    x1={0}
+                    y1={(project.height * 2) / 3}
+                    x2={project.width}
+                    y2={(project.height * 2) / 3}
+                    stroke="#94A3B8"
+                    strokeWidth={1}
+                    strokeDasharray="4 6"
+                  />
+                </g>
+              )}
+
+              {/* Center Snap Guides */}
+              {(activeSnapLines.x || showGuides) && (
+                <line
+                  x1={project.width / 2}
+                  y1={0}
+                  x2={project.width / 2}
+                  y2={project.height}
+                  stroke={activeSnapLines.x ? '#F59E0B' : '#38BDF8'}
+                  strokeWidth={activeSnapLines.x ? 2.5 : 1}
+                  strokeDasharray={activeSnapLines.x ? undefined : '6 6'}
+                  opacity={activeSnapLines.x ? 0.95 : 0.45}
+                />
+              )}
+              {(activeSnapLines.y || showGuides) && (
+                <line
+                  x1={0}
+                  y1={project.height / 2}
+                  x2={project.width}
+                  y2={project.height / 2}
+                  stroke={activeSnapLines.y ? '#F59E0B' : '#38BDF8'}
+                  strokeWidth={activeSnapLines.y ? 2.5 : 1}
+                  strokeDasharray={activeSnapLines.y ? undefined : '6 6'}
+                  opacity={activeSnapLines.y ? 0.95 : 0.45}
+                />
+              )}
+            </svg>
+          )}
         </div>
       </div>
     </div>

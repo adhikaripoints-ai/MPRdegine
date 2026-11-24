@@ -17,7 +17,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onSelectTemplate,
 }) => {
   const { lang } = useLanguage();
-  const [filter, setFilter] = useState<'all' | 'banner' | 'logo' | 'advertisement' | 'icard'>('all');
+  const [filter, setFilter] = useState<'all' | 'banner' | 'logo' | 'advertisement' | 'icard' | 'certificate'>('all');
   const [langFilter, setLangFilter] = useState<'all' | AppLanguage>('all');
 
   if (!isOpen) return null;
@@ -119,6 +119,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               }`}
             >
               {pickText(lang, { en: 'ID & ATM Cards', hi: 'आई-कार्ड व ATM', bn: 'আইডি ও ATM কার্ড' })}
+            </button>
+            <button
+              onClick={() => setFilter('certificate')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                filter === 'certificate' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {pickText(lang, { en: 'Certificates & Invites', hi: 'सर्टिफिकेट व निमंत्रण', bn: 'সার্টিফিকেট ও নিমন্ত্রণ' })}
             </button>
           </div>
 
