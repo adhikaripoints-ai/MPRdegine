@@ -14,6 +14,7 @@ import {
   Award,
   FolderOpen,
   MessageSquareHeart,
+  FileText,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -29,6 +30,7 @@ interface HomeDashboardModalProps {
   onOpenCertificateWizard?: () => void;
   onOpenSavedProjects?: () => void;
   onOpenFeedback?: () => void;
+  onOpenPdfStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -44,6 +46,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenCertificateWizard,
   onOpenSavedProjects,
   onOpenFeedback,
+  onOpenPdfStudio,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -338,6 +341,40 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
+          {/* Quick Feature: Bharat PDF Studio (Create, Edit, Merge & Sign) */}
+          {onOpenPdfStudio && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenPdfStudio();
+              }}
+              className="p-4 bg-gradient-to-r from-rose-500/10 via-slate-950 to-amber-500/10 border border-rose-500/35 hover:border-rose-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/35 flex items-center justify-center text-rose-300 shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-rose-300 transition-colors">
+                    {pickText(lang, {
+                      en: 'Bharat PDF Studio — Create, Edit, Merge & Sign',
+                      hi: 'भारत PDF स्टूडियो — बनाएँ, संपादित करें, मर्ज व हस्ताक्षर करें',
+                      bn: 'ভারত PDF স্টুডিও — তৈরি, এডিট, মার্জ ও স্বাক্ষর',
+                    })}
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Convert canvas or photos to PDF, reorder/rotate/watermark pages, merge multiple PDFs & apply e-signatures.',
+                      hi: 'कैनवास या फ़ोटो से PDF बनाएँ, पेज बदलें/घुमाएँ, PDF मर्ज करें व डिजिटल हस्ताक्षर जोड़ें।',
+                      bn: 'ক্যানভাস বা ছবি থেকে PDF তৈরি, পেজ এডিট, একাধিক PDF মার্জ ও ডিজিটাল স্বাক্ষর করুন।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 transition-colors shrink-0 ml-2" />
             </div>
           )}
 

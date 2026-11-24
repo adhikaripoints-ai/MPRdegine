@@ -16,6 +16,7 @@ import {
   Award,
   FolderOpen,
   MessageSquareHeart,
+  FileText,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -33,6 +34,7 @@ interface HeaderProps {
   onOpenCertificateWizard?: () => void;
   onOpenSavedProjects?: () => void;
   onOpenFeedback?: () => void;
+  onOpenPdfStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -50,6 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCertificateWizard,
   onOpenSavedProjects,
   onOpenFeedback,
+  onOpenPdfStudio,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -187,6 +190,18 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <QrCode className="w-3.5 h-3.5 text-amber-400" />
             <span>{t(UI_TRANSLATIONS.header.qrCode)}</span>
+          </button>
+        )}
+
+        {onOpenPdfStudio && (
+          <button
+            onClick={onOpenPdfStudio}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-rose-300 font-semibold cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5 text-rose-400" />
+            <span>
+              {pickText(lang, { en: 'PDF Studio', hi: 'PDF स्टूडियो', bn: 'PDF স্টুডিও' })}
+            </span>
           </button>
         )}
       </nav>

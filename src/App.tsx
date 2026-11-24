@@ -36,6 +36,7 @@ import { UserPanelModal } from './components/UserPanelModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { ModerationLockOverlay } from './components/ModerationLockOverlay';
 import { FeedbackModal } from './components/FeedbackModal';
+import { PdfStudioModal } from './components/PdfStudioModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
@@ -56,6 +57,7 @@ import {
   Award,
   FolderOpen,
   MessageSquareHeart,
+  FileText,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -111,6 +113,7 @@ export default function App() {
   const [isCertificateWizardOpen, setIsCertificateWizardOpen] = useState(false);
   const [isSavedProjectsOpen, setIsSavedProjectsOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [isPdfStudioOpen, setIsPdfStudioOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -706,6 +709,7 @@ export default function App() {
         onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
         onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
+        onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenAiCopy={() => setIsAiCopyOpen(true)}
         onOpenQrGenerator={() => setIsQrCodeOpen(true)}
@@ -962,6 +966,26 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsPdfStudioOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-rose-500/40 rounded-xl text-left hover:border-rose-400 transition-colors col-span-2"
+              >
+                <FileText className="w-4 h-4 text-rose-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Bharat PDF Studio',
+                    hi: 'भारत PDF स्टूडियो',
+                    bn: 'ভারত PDF স্টুডিও',
+                  })}
+                </div>
+                <div className="text-[10px] text-rose-300">
+                  Create · Edit Pages · Merge PDFs · e-Sign
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   openPricing();
                 }}
                 className="p-3 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
@@ -1051,6 +1075,7 @@ export default function App() {
         onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
         onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
+        onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenQrCode={() => setIsQrCodeOpen(true)}
       />
@@ -1160,6 +1185,14 @@ export default function App() {
         isOpen={isFeedbackOpen}
         onClose={() => setIsFeedbackOpen(false)}
         currentProject={project}
+      />
+
+      {/* Bharat PDF Studio (Create, Edit, Merge & Sign) */}
+      <PdfStudioModal
+        isOpen={isPdfStudioOpen}
+        onClose={() => setIsPdfStudioOpen(false)}
+        currentProject={project}
+        svgRef={svgRef}
       />
 
       {/* Keyboard Shortcuts & Reset Modal */}

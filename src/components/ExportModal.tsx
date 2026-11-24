@@ -3,6 +3,11 @@ import { X, Download, Copy, Check, Crown, Share2, ExternalLink } from 'lucide-re
 import { DesignProject } from '../types/design';
 import { useLanguage, pickText, UI_TRANSLATIONS } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import {
+  renderSvgToPngBytes,
+  createPdfFromImages,
+  triggerPdfDownload,
+} from '../utils/pdfStudio';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -20,7 +25,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const { lang, t } = useLanguage();
   const { isPro, openPricing } = useSubscription();
   const [scale, setScale] = useState<number>(isPro ? 2 : 1); // 1x Free, 2x/3x Pro
-  const [format, setFormat] = useState<'png' | 'jpeg' | 'svg'>('png');
+  const [format, setFormat] = useState<'png' | 'jpeg' | 'svg' | 'pdf'>('png');
   const [exporting, setExporting] = useState<boolean>(false);
   const [sharing, setSharing] = useState<boolean>(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -90,6 +95,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         const url = URL.createObjectURL(blob);
         triggerDownload(url, `${project.title || 'bharat-design'}.svg`);
         URL.revokeObjectURL(url);
+        setExporting(false);
+        return;
+      }
+
+      if (format === 'pdf') {
+        const pngBytes = await renderSvgToPngBytes(
+          svgRef.current,
+          project.width,
+          project.height,
+          scale
+        );
+        const pdfBytes = await createPdfFromImages(
+          [{ bytes: pngBytes, mimeType: 'image/png' }],
+          'match',
+          project.title || 'Bharat Design'
+        );
+        triggerPdfDownload(pdfBytes, `${project.title || 'bharat-design'}.pdf`);
         setExporting(false);
         return;
       }
@@ -337,7 +359,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 bn: 'ফরম্যাট নির্বাচন করুন',
               })}
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => setFormat('png')}
@@ -373,6 +395,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               >
                 <div className="text-sm">SVG</div>
                 <div className="text-[10px] text-slate-400">Vector · Scalable</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormat('pdf')}
+                className={`p-3 rounded-xl border text-center transition-colors ${
+                  format === 'pdf'
+                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                <div className="text-sm">PDF</div>
+                <div className="text-[10px] text-slate-400">Print Ready</div>
               </button>
             </div>
           </div>
