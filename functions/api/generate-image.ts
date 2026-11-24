@@ -38,7 +38,7 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
   const safeWidth = Math.min(Math.max(Math.round(width), 256), 1792);
   const safeHeight = Math.min(Math.max(Math.round(height), 256), 1792);
 
-  // Helper: Run Hugging Face Inference
+  // Helper: Run Hugging Face Inference Providers Router (fal-ai -> z-image-turbo -> fast-sdxl -> hf-inference)
   const runHuggingFace = async (): Promise<Response> => {
     const hfToken = (env.HF_TOKEN || env.HUGGINGFACE_API_KEY)?.trim();
     if (!hfToken) {
@@ -53,72 +53,174 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
       );
     }
 
-    try {
-      const hfModel = 'black-forest-labs/FLUX.1-schnell';
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 45000);
+    const candidates: Array<{
+      label: string;
+      url: string;
+      mode: 'fal' | 'hf-inference';
+    }> = [
+      {
+        label: 'black-forest-labs/FLUX.1-schnell (fal-ai)',
+        url: 'https://router.huggingface.co/fal-ai/fal-ai/flux/schnell',
+        mode: 'fal',
+      },
+      {
+        label: 'Tongyi-MAI/Z-Image-Turbo (fal-ai)',
+        url: 'https://router.huggingface.co/fal-ai/fal-ai/z-image/turbo',
+        mode: 'fal',
+      },
+      {
+        label: 'stabilityai/stable-diffusion-xl-base-1.0 (fal-ai)',
+        url: 'https://router.huggingface.co/fal-ai/fal-ai/fast-sdxl',
+        mode: 'fal',
+      },
+      {
+        label: 'stabilityai/stable-diffusion-3-medium-diffusers (hf-inference)',
+        url: 'https://router.huggingface.co/hf-inference/models/stabilityai/stable-diffusion-3-medium-diffusers',
+        mode: 'hf-inference',
+      },
+    ];
 
-      const response = await fetch(`https://router.huggingface.co/hf-inference/models/${hfModel}`, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${hfToken}`,
-          'Content-Type': 'application/json',
-          Accept: 'image/jpeg, image/png',
-        },
-        body: JSON.stringify({
-          inputs: cleanPrompt,
-          parameters: {
-            width: Math.min(safeWidth, 1024),
-            height: Math.min(safeHeight, 1024),
-            seed: currentSeed,
+    let lastStatus = 502;
+    let lastError = 'Unknown Hugging Face inference error';
+
+    for (const candidate of candidates) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 35000);
+
+        const bodyPayload =
+          candidate.mode === 'fal'
+            ? {
+                prompt: cleanPrompt,
+                image_size: {
+                  width: Math.min(safeWidth, 1024),
+                  height: Math.min(safeHeight, 1024),
+                },
+                num_inference_steps: 4,
+                seed: currentSeed,
+              }
+            : {
+                inputs: cleanPrompt,
+                parameters: {
+                  width: Math.min(safeWidth, 1024),
+                  height: Math.min(safeHeight, 1024),
+                  seed: currentSeed,
+                },
+              };
+
+        const response = await fetch(candidate.url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${hfToken}`,
+            'Content-Type': 'application/json',
+            Accept: 'image/jpeg, image/png, application/json',
           },
-        }),
-      });
+          body: JSON.stringify(bodyPayload),
+        });
 
-      clearTimeout(timeout);
+        clearTimeout(timeout);
 
-      if (response.status === 401 || response.status === 403) {
-        const errJson: any = await response.json().catch(() => null);
-        return jsonResponse(
-          {
-            success: false,
-            error: `Hugging Face Authentication Failed (HTTP ${response.status}): ${
-              errJson?.error || 'Invalid or unauthorized HF_TOKEN'
-            }.`,
-            code: 'HF_AUTH_FAILED',
-          },
-          response.status
-        );
+        if (response.status === 401) {
+          const errJson: any = await response.json().catch(() => null);
+          return jsonResponse(
+            {
+              success: false,
+              error: `Hugging Face Authentication Failed (HTTP 401): ${
+                errJson?.error || 'Invalid HF_TOKEN. Please verify your token in Cloudflare Variables.'
+              }`,
+              code: 'HF_AUTH_FAILED',
+            },
+            401
+          );
+        }
+
+        if (!response.ok) {
+          lastStatus = response.status;
+          const errText = await response.text().catch(() => '');
+          try {
+            const errJson = JSON.parse(errText);
+            lastError =
+              errJson?.error ||
+              errJson?.message ||
+              errJson?.detail ||
+              `Status ${response.status}`;
+          } catch {
+            lastError = errText.slice(0, 180) || `Hugging Face returned status ${response.status}`;
+          }
+          // Try next active provider/model in waterfall
+          continue;
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+
+        if (contentType.includes('application/json')) {
+          const json: any = await response.json().catch(() => null);
+          const remoteUrl: string | undefined =
+            json?.images?.[0]?.url || json?.image?.url || json?.url;
+
+          if (remoteUrl && remoteUrl.startsWith('data:')) {
+            return jsonResponse({
+              success: true,
+              imageUrl: remoteUrl,
+              provider: 'Hugging Face Router',
+              modelUsed: candidate.label,
+              dimensions: { width: safeWidth, height: safeHeight },
+              seed: currentSeed,
+            });
+          }
+
+          if (remoteUrl && remoteUrl.startsWith('http')) {
+            const imgRes = await fetch(remoteUrl);
+            if (!imgRes.ok) {
+              throw new Error(`Failed to fetch generated image asset (${imgRes.status})`);
+            }
+            const imgBuf = await imgRes.arrayBuffer();
+            const imgType = imgRes.headers.get('content-type') || 'image/jpeg';
+            return jsonResponse({
+              success: true,
+              imageUrl: `data:${imgType};base64,${arrayBufferToBase64(imgBuf)}`,
+              provider: 'Hugging Face Router',
+              modelUsed: candidate.label,
+              dimensions: { width: safeWidth, height: safeHeight },
+              seed: currentSeed,
+            });
+          }
+
+          throw new Error(json?.error || 'Hugging Face JSON response did not include an image.');
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        if (!arrayBuffer || arrayBuffer.byteLength < 500) {
+          throw new Error('Hugging Face returned an empty image payload.');
+        }
+        const imgType = contentType.startsWith('image/') ? contentType : 'image/jpeg';
+
+        return jsonResponse({
+          success: true,
+          imageUrl: `data:${imgType};base64,${arrayBufferToBase64(arrayBuffer)}`,
+          provider: 'Hugging Face Router',
+          modelUsed: candidate.label,
+          dimensions: { width: safeWidth, height: safeHeight },
+          seed: currentSeed,
+        });
+      } catch (err: any) {
+        lastError = err?.message || 'Unknown error';
+        continue;
       }
-
-      if (!response.ok) {
-        const errJson: any = await response.json().catch(() => null);
-        throw new Error(errJson?.error || `Hugging Face returned status ${response.status}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      const contentType = response.headers.get('content-type') || 'image/jpeg';
-      const base64Data = arrayBufferToBase64(arrayBuffer);
-
-      return jsonResponse({
-        success: true,
-        imageUrl: `data:${contentType};base64,${base64Data}`,
-        provider: 'Hugging Face',
-        modelUsed: hfModel,
-        dimensions: { width: safeWidth, height: safeHeight },
-        seed: currentSeed,
-      });
-    } catch (err: any) {
-      return jsonResponse(
-        {
-          success: false,
-          error: `Hugging Face inference failed: ${err?.message || 'Unknown error'}.`,
-          code: 'HF_GENERATION_FAILED',
-        },
-        502
-      );
     }
+
+    return jsonResponse(
+      {
+        success: false,
+        error:
+          lastStatus === 403
+            ? `Hugging Face Permission Error (403): ${lastError}. Make sure your HF_TOKEN has the "Inference" preset ("Make calls to Inference Providers") enabled.`
+            : `Hugging Face inference failed: ${lastError}`,
+        code: lastStatus === 403 ? 'HF_AUTH_FAILED' : 'HF_GENERATION_FAILED',
+      },
+      lastStatus === 403 ? 403 : 502
+    );
   };
 
   // Helper: Run OpenAI DALL-E-3

@@ -224,6 +224,153 @@ app.post('/api/generate-image', async (req, res) => {
     }
   }
 
+  const runServerHuggingFace = async (hfToken: string) => {
+    const candidates: Array<{
+      label: string;
+      url: string;
+      mode: 'fal' | 'hf-inference';
+    }> = [
+      {
+        label: 'black-forest-labs/FLUX.1-schnell (fal-ai)',
+        url: 'https://router.huggingface.co/fal-ai/fal-ai/flux/schnell',
+        mode: 'fal',
+      },
+      {
+        label: 'Tongyi-MAI/Z-Image-Turbo (fal-ai)',
+        url: 'https://router.huggingface.co/fal-ai/fal-ai/z-image/turbo',
+        mode: 'fal',
+      },
+      {
+        label: 'stabilityai/stable-diffusion-xl-base-1.0 (fal-ai)',
+        url: 'https://router.huggingface.co/fal-ai/fal-ai/fast-sdxl',
+        mode: 'fal',
+      },
+      {
+        label: 'stabilityai/stable-diffusion-3-medium-diffusers (hf-inference)',
+        url: 'https://router.huggingface.co/hf-inference/models/stabilityai/stable-diffusion-3-medium-diffusers',
+        mode: 'hf-inference',
+      },
+    ];
+
+    let lastStatus = 502;
+    let lastError = 'Unknown Hugging Face inference error';
+
+    for (const candidate of candidates) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 35000);
+
+        const bodyPayload =
+          candidate.mode === 'fal'
+            ? {
+                prompt: cleanPrompt,
+                image_size: {
+                  width: Math.min(safeWidth, 1024),
+                  height: Math.min(safeHeight, 1024),
+                },
+                num_inference_steps: 4,
+                seed: currentSeed,
+              }
+            : {
+                inputs: cleanPrompt,
+                parameters: {
+                  width: Math.min(safeWidth, 1024),
+                  height: Math.min(safeHeight, 1024),
+                  seed: currentSeed,
+                },
+              };
+
+        const response = await fetch(candidate.url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'Authorization': `Bearer ${hfToken}`,
+            'Content-Type': 'application/json',
+            'Accept': 'image/jpeg, image/png, application/json',
+          },
+          body: JSON.stringify(bodyPayload),
+        });
+
+        clearTimeout(timeout);
+
+        if (response.status === 401) {
+          const errJson: any = await response.json().catch(() => null);
+          return {
+            ok: false as const,
+            status: 401,
+            code: 'HF_AUTH_FAILED',
+            error: `Hugging Face Authentication Failed (HTTP 401): ${
+              errJson?.error || 'Invalid HF_TOKEN.'
+            }`,
+          };
+        }
+
+        if (!response.ok) {
+          lastStatus = response.status;
+          const errText = await response.text().catch(() => '');
+          try {
+            const errJson = JSON.parse(errText);
+            lastError =
+              errJson?.error ||
+              errJson?.message ||
+              errJson?.detail ||
+              `Status ${response.status}`;
+          } catch {
+            lastError = errText.slice(0, 180) || `Hugging Face returned status ${response.status}`;
+          }
+          continue;
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json: any = await response.json().catch(() => null);
+          const remoteUrl: string | undefined =
+            json?.images?.[0]?.url || json?.image?.url || json?.url;
+
+          if (remoteUrl && remoteUrl.startsWith('data:')) {
+            return { ok: true as const, imageUrl: remoteUrl, modelUsed: candidate.label };
+          }
+          if (remoteUrl && remoteUrl.startsWith('http')) {
+            const imgRes = await fetch(remoteUrl);
+            if (!imgRes.ok) throw new Error(`Failed to fetch generated image (${imgRes.status})`);
+            const imgBuf = await imgRes.arrayBuffer();
+            const imgType = imgRes.headers.get('content-type') || 'image/jpeg';
+            return {
+              ok: true as const,
+              imageUrl: `data:${imgType};base64,${Buffer.from(imgBuf).toString('base64')}`,
+              modelUsed: candidate.label,
+            };
+          }
+          throw new Error(json?.error || 'Hugging Face response did not include an image.');
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        if (!arrayBuffer || arrayBuffer.byteLength < 500) {
+          throw new Error('Empty image payload from Hugging Face.');
+        }
+        const imgType = contentType.startsWith('image/') ? contentType : 'image/jpeg';
+        return {
+          ok: true as const,
+          imageUrl: `data:${imgType};base64,${Buffer.from(arrayBuffer).toString('base64')}`,
+          modelUsed: candidate.label,
+        };
+      } catch (err: any) {
+        lastError = err?.message || 'Unknown error';
+        continue;
+      }
+    }
+
+    return {
+      ok: false as const,
+      status: lastStatus === 403 ? 403 : 502,
+      code: lastStatus === 403 ? 'HF_AUTH_FAILED' : 'HF_GENERATION_FAILED',
+      error:
+        lastStatus === 403
+          ? `Hugging Face Permission Error (403): ${lastError}. Make sure your HF_TOKEN has the "Inference" preset enabled.`
+          : `Hugging Face inference failed: ${lastError}`,
+    };
+  };
+
   // 2. HUGGING FACE INFERENCE ROUTE
   if (provider === 'huggingface') {
     const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY)?.trim();
@@ -236,67 +383,23 @@ app.post('/api/generate-image', async (req, res) => {
       });
     }
 
-    try {
-      const hfModel = 'black-forest-labs/FLUX.1-schnell';
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 45000);
-
-      const response = await fetch(`https://router.huggingface.co/hf-inference/models/${hfModel}`, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'Authorization': `Bearer ${hfToken}`,
-          'Content-Type': 'application/json',
-          'Accept': 'image/jpeg, image/png',
-        },
-        body: JSON.stringify({
-          inputs: cleanPrompt,
-          parameters: {
-            width: Math.min(safeWidth, 1024),
-            height: Math.min(safeHeight, 1024),
-            seed: currentSeed,
-          },
-        }),
-      });
-
-      clearTimeout(timeout);
-
-      if (response.status === 401 || response.status === 403) {
-        const errJson = await response.json().catch(() => null);
-        return res.status(response.status).json({
-          success: false,
-          error: `Hugging Face Authentication Failed (HTTP ${response.status}): ${
-            errJson?.error || 'Invalid or unauthorized HF_TOKEN'
-          }.`,
-          code: 'HF_AUTH_FAILED',
-        });
-      }
-
-      if (!response.ok) {
-        const errJson = await response.json().catch(() => null);
-        throw new Error(errJson?.error || `Hugging Face returned status ${response.status}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      const contentType = response.headers.get('content-type') || 'image/jpeg';
-      const base64Data = Buffer.from(arrayBuffer).toString('base64');
-
+    const hfResult = await runServerHuggingFace(hfToken);
+    if (hfResult.ok) {
       return res.json({
         success: true,
-        imageUrl: `data:${contentType};base64,${base64Data}`,
-        provider: 'Hugging Face',
-        modelUsed: hfModel,
+        imageUrl: hfResult.imageUrl,
+        provider: 'Hugging Face Router',
+        modelUsed: hfResult.modelUsed,
         dimensions: { width: safeWidth, height: safeHeight },
         seed: currentSeed,
       });
-    } catch (err: any) {
-      console.error('Hugging Face generation error:', err);
-      return res.status(502).json({
-        success: false,
-        error: `Hugging Face inference failed: ${err.message}. Switch to the Free Open-Source provider (FLUX.1) or use curated templates.`,
-        code: 'HF_GENERATION_FAILED',
-      });
     }
+
+    return res.status(hfResult.status).json({
+      success: false,
+      error: hfResult.error,
+      code: hfResult.code,
+    });
   }
 
   // 3. FREE OPEN-SOURCE PROVIDER (Pollinations.ai / FLUX.1 & SDXL)
@@ -333,33 +436,16 @@ app.post('/api/generate-image', async (req, res) => {
 
     if (response.status === 402 || response.status === 401 || response.status === 403) {
       if (hfTokenFallback) {
-        try {
-          const hfRes = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${hfTokenFallback}`,
-              'Content-Type': 'application/json',
-              'Accept': 'image/jpeg, image/png',
-            },
-            body: JSON.stringify({
-              inputs: cleanPrompt,
-              parameters: { width: Math.min(safeWidth, 1024), height: Math.min(safeHeight, 1024), seed: currentSeed },
-            }),
+        const hfResult = await runServerHuggingFace(hfTokenFallback);
+        if (hfResult.ok) {
+          return res.json({
+            success: true,
+            imageUrl: hfResult.imageUrl,
+            provider: 'Hugging Face (Auto-Fallback)',
+            modelUsed: hfResult.modelUsed,
+            dimensions: { width: safeWidth, height: safeHeight },
+            seed: currentSeed,
           });
-          if (hfRes.ok) {
-            const hfBuf = await hfRes.arrayBuffer();
-            const hfType = hfRes.headers.get('content-type') || 'image/jpeg';
-            return res.json({
-              success: true,
-              imageUrl: `data:${hfType};base64,${Buffer.from(hfBuf).toString('base64')}`,
-              provider: 'Hugging Face (Auto-Fallback)',
-              modelUsed: 'black-forest-labs/FLUX.1-schnell',
-              dimensions: { width: safeWidth, height: safeHeight },
-              seed: currentSeed,
-            });
-          }
-        } catch {
-          // continue to 402 error message
         }
       }
       return res.status(402).json({
