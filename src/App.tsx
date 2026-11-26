@@ -37,6 +37,7 @@ import { AdminPanelModal } from './components/AdminPanelModal';
 import { ModerationLockOverlay } from './components/ModerationLockOverlay';
 import { FeedbackModal } from './components/FeedbackModal';
 import { PdfStudioModal } from './components/PdfStudioModal';
+import { PhotoStudioModal } from './components/PhotoStudioModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
@@ -58,6 +59,7 @@ import {
   FolderOpen,
   MessageSquareHeart,
   FileText,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -114,6 +116,7 @@ export default function App() {
   const [isSavedProjectsOpen, setIsSavedProjectsOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isPdfStudioOpen, setIsPdfStudioOpen] = useState(false);
+  const [isPhotoStudioOpen, setIsPhotoStudioOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -434,13 +437,13 @@ export default function App() {
   };
 
   // Add Generated or Uploaded Image as Layer
-  const handleAddAsImageLayer = (imageUrl: string) => {
+  const handleAddAsImageLayer = (imageUrl: string, customName?: string) => {
     const newId = `img-${Date.now()}`;
     const size = Math.min(Math.round(project.height * 0.5), 320);
     const newLayer: ImageLayer = {
       id: newId,
       type: 'image',
-      name: 'Image Element',
+      name: customName || 'Image Element',
       x: Math.round((project.width - size) / 2),
       y: Math.round((project.height - size) / 2),
       width: size,
@@ -710,6 +713,7 @@ export default function App() {
         onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
         onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
+        onOpenPhotoStudio={() => setIsPhotoStudioOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenAiCopy={() => setIsAiCopyOpen(true)}
         onOpenQrGenerator={() => setIsQrCodeOpen(true)}
@@ -986,6 +990,26 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsPhotoStudioOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-sky-500/40 rounded-xl text-left hover:border-sky-400 transition-colors col-span-2"
+              >
+                <SlidersHorizontal className="w-4 h-4 text-sky-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Bharat Photo Studio Editor',
+                    hi: 'भारत फ़ोटो स्टूडियो एडिटर',
+                    bn: 'ভারত ফটো স্টুডিও এডিটর',
+                  })}
+                </div>
+                <div className="text-[10px] text-sky-300">
+                  Brightness · Contrast · Warmth · Filters · Crop · Rotate
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   openPricing();
                 }}
                 className="p-3 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
@@ -1076,6 +1100,7 @@ export default function App() {
         onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
         onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
+        onOpenPhotoStudio={() => setIsPhotoStudioOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenQrCode={() => setIsQrCodeOpen(true)}
       />
@@ -1194,6 +1219,16 @@ export default function App() {
         onClose={() => setIsPdfStudioOpen(false)}
         currentProject={project}
         svgRef={svgRef}
+      />
+
+      {/* Bharat Photo Studio Editor */}
+      <PhotoStudioModal
+        isOpen={isPhotoStudioOpen}
+        onClose={() => setIsPhotoStudioOpen(false)}
+        currentProject={project}
+        svgRef={svgRef}
+        onAddAsImageLayer={(dataUrl, label) => handleAddAsImageLayer(dataUrl, label)}
+        onApplyAsBackground={handleApplyAsBackground}
       />
 
       {/* Keyboard Shortcuts & Reset Modal */}

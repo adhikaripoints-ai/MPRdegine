@@ -15,6 +15,7 @@ import {
   FolderOpen,
   MessageSquareHeart,
   FileText,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -31,6 +32,7 @@ interface HomeDashboardModalProps {
   onOpenSavedProjects?: () => void;
   onOpenFeedback?: () => void;
   onOpenPdfStudio?: () => void;
+  onOpenPhotoStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -47,6 +49,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenSavedProjects,
   onOpenFeedback,
   onOpenPdfStudio,
+  onOpenPhotoStudio,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -375,6 +378,40 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
+          {/* Quick Feature: Bharat Photo Studio Editor */}
+          {onOpenPhotoStudio && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenPhotoStudio();
+              }}
+              className="p-4 bg-gradient-to-r from-sky-500/10 via-slate-950 to-amber-500/10 border border-sky-500/35 hover:border-sky-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/35 flex items-center justify-center text-sky-300 shrink-0">
+                  <SlidersHorizontal className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-sky-300 transition-colors">
+                    {pickText(lang, {
+                      en: 'Bharat Photo Studio — Pro Color, Filters, Crop & Retouch',
+                      hi: 'भारत फ़ोटो स्टूडियो — कलर ग्रेडिंग, फ़िल्टर, क्रॉप व रोटेट',
+                      bn: 'ভারত ফটো স্টুডিও — প্রো কালার, ফিল্টার, ক্রপ ও এডিট',
+                    })}
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Adjust Exposure, Brightness, Contrast, Saturation, Warmth, Vignette, Filters, Crop & send straight to canvas.',
+                      hi: 'ब्राइटनेस, कंट्रास्ट, सैचुरेशन, वॉर्मथ, विग्नेट, फ़िल्टर, क्रॉप और फ़ुल HD डाउनलोड करें।',
+                      bn: 'ব্রাইটনেস, কনট্রাস্ট, স্যাচুরেশন, ওয়ার্মথ, ভিগনেট, ফিল্টার ও ক্রপ করে সরাসরি ডাউনলোড বা ক্যানভাসে নিন।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-sky-400 transition-colors shrink-0 ml-2" />
             </div>
           )}
 

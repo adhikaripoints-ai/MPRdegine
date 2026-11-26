@@ -17,6 +17,7 @@ import {
   FolderOpen,
   MessageSquareHeart,
   FileText,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -35,6 +36,7 @@ interface HeaderProps {
   onOpenSavedProjects?: () => void;
   onOpenFeedback?: () => void;
   onOpenPdfStudio?: () => void;
+  onOpenPhotoStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -53,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSavedProjects,
   onOpenFeedback,
   onOpenPdfStudio,
+  onOpenPhotoStudio,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -201,6 +204,18 @@ export const Header: React.FC<HeaderProps> = ({
             <FileText className="w-3.5 h-3.5 text-rose-400" />
             <span>
               {pickText(lang, { en: 'PDF Studio', hi: 'PDF स्टूडियो', bn: 'PDF স্টুডিও' })}
+            </span>
+          </button>
+        )}
+
+        {onOpenPhotoStudio && (
+          <button
+            onClick={onOpenPhotoStudio}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-sky-300 font-semibold cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400" />
+            <span>
+              {pickText(lang, { en: 'Photo Studio', hi: 'फ़ोटो स्टूडियो', bn: 'ফটো স্টুডিও' })}
             </span>
           </button>
         )}
