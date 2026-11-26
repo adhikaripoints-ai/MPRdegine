@@ -18,6 +18,7 @@ import {
   MessageSquareHeart,
   FileText,
   SlidersHorizontal,
+  AudioLines,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -37,6 +38,7 @@ interface HeaderProps {
   onOpenFeedback?: () => void;
   onOpenPdfStudio?: () => void;
   onOpenPhotoStudio?: () => void;
+  onOpenAudioStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -56,6 +58,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenFeedback,
   onOpenPdfStudio,
   onOpenPhotoStudio,
+  onOpenAudioStudio,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -216,6 +219,18 @@ export const Header: React.FC<HeaderProps> = ({
             <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400" />
             <span>
               {pickText(lang, { en: 'Photo Studio', hi: 'फ़ोटो स्टूडियो', bn: 'ফটো স্টুডিও' })}
+            </span>
+          </button>
+        )}
+
+        {onOpenAudioStudio && (
+          <button
+            onClick={onOpenAudioStudio}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-emerald-300 font-semibold cursor-pointer"
+          >
+            <AudioLines className="w-3.5 h-3.5 text-emerald-400" />
+            <span>
+              {pickText(lang, { en: 'Audio Studio', hi: 'ऑडियो स्टूडियो', bn: 'অডিও স্টুডিও' })}
             </span>
           </button>
         )}

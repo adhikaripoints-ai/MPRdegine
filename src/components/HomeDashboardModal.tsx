@@ -16,6 +16,7 @@ import {
   MessageSquareHeart,
   FileText,
   SlidersHorizontal,
+  AudioLines,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -33,6 +34,7 @@ interface HomeDashboardModalProps {
   onOpenFeedback?: () => void;
   onOpenPdfStudio?: () => void;
   onOpenPhotoStudio?: () => void;
+  onOpenAudioStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -50,6 +52,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenFeedback,
   onOpenPdfStudio,
   onOpenPhotoStudio,
+  onOpenAudioStudio,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -412,6 +415,40 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-sky-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
+          {/* Quick Feature: Bharat Audio Studio */}
+          {onOpenAudioStudio && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenAudioStudio();
+              }}
+              className="p-4 bg-gradient-to-r from-emerald-500/10 via-slate-950 to-teal-500/10 border border-emerald-500/35 hover:border-emerald-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/35 flex items-center justify-center text-emerald-300 shrink-0">
+                  <AudioLines className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-emerald-300 transition-colors">
+                    {pickText(lang, {
+                      en: 'Bharat Audio Studio — Voice Record, Noise Removal & Edit',
+                      hi: 'भारत ऑडियो स्टूडियो — वॉइस रिकॉर्ड, नॉइज़ रिमूवल व एडिट',
+                      bn: 'ভারত অডিও স্টুডিও — ভয়েস রেকর্ড, নয়েজ রিমুভ ও এডিট',
+                    })}
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Record mic audio, cut fan & background hiss, trim clips, apply Bass/Treble EQ & export clean WAV.',
+                      hi: 'माइक से रिकॉर्ड करें, बैकग्राउंड शोर हटाएँ, ट्रिम करें और साफ़ WAV डाउनलोड करें।',
+                      bn: 'মাইক দিয়ে ভয়েস রেকর্ড, ব্যাকগ্রাউন্ড নয়েজ রিমুভ, ট্রিম, EQ ও ক্লিন WAV ডাউনলোড করুন।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 transition-colors shrink-0 ml-2" />
             </div>
           )}
 

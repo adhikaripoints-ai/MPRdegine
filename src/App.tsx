@@ -38,6 +38,7 @@ import { ModerationLockOverlay } from './components/ModerationLockOverlay';
 import { FeedbackModal } from './components/FeedbackModal';
 import { PdfStudioModal } from './components/PdfStudioModal';
 import { PhotoStudioModal } from './components/PhotoStudioModal';
+import { AudioStudioModal } from './components/AudioStudioModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
@@ -60,6 +61,7 @@ import {
   MessageSquareHeart,
   FileText,
   SlidersHorizontal,
+  AudioLines,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -117,6 +119,7 @@ export default function App() {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isPdfStudioOpen, setIsPdfStudioOpen] = useState(false);
   const [isPhotoStudioOpen, setIsPhotoStudioOpen] = useState(false);
+  const [isAudioStudioOpen, setIsAudioStudioOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -714,6 +717,7 @@ export default function App() {
         onOpenFeedback={() => setIsFeedbackOpen(true)}
         onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
         onOpenPhotoStudio={() => setIsPhotoStudioOpen(true)}
+        onOpenAudioStudio={() => setIsAudioStudioOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenAiCopy={() => setIsAiCopyOpen(true)}
         onOpenQrGenerator={() => setIsQrCodeOpen(true)}
@@ -1010,6 +1014,26 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsAudioStudioOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-emerald-500/40 rounded-xl text-left hover:border-emerald-400 transition-colors col-span-2"
+              >
+                <AudioLines className="w-4 h-4 text-emerald-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Bharat Audio Studio',
+                    hi: 'भारत ऑडियो स्टूडियो',
+                    bn: 'ভারত অডিও স্টুডিও',
+                  })}
+                </div>
+                <div className="text-[10px] text-emerald-300">
+                  Voice Recording · Noise Removal · Trim & EQ · Clean WAV
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   openPricing();
                 }}
                 className="p-3 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
@@ -1101,6 +1125,7 @@ export default function App() {
         onOpenFeedback={() => setIsFeedbackOpen(true)}
         onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
         onOpenPhotoStudio={() => setIsPhotoStudioOpen(true)}
+        onOpenAudioStudio={() => setIsAudioStudioOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenQrCode={() => setIsQrCodeOpen(true)}
       />
@@ -1229,6 +1254,12 @@ export default function App() {
         svgRef={svgRef}
         onAddAsImageLayer={(dataUrl, label) => handleAddAsImageLayer(dataUrl, label)}
         onApplyAsBackground={handleApplyAsBackground}
+      />
+
+      {/* Bharat Audio Studio (Voice Recording, Noise Removal & Audio Editing) */}
+      <AudioStudioModal
+        isOpen={isAudioStudioOpen}
+        onClose={() => setIsAudioStudioOpen(false)}
       />
 
       {/* Keyboard Shortcuts & Reset Modal */}

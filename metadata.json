@@ -1,7 +1,7 @@
 {
   "name": "Bharat Design - Free AI & Indic Graphic Studio",
   "description": "Free-first AI design studio for business banners, logos, and advertisements with editable Bengali and Indic text layers.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
