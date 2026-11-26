@@ -34,8 +34,21 @@ export interface PendingCallbackResult {
   message?: string;
 }
 
+export type AccessGateState =
+  | 'admin'
+  | 'paid_pro'
+  | 'trial_active'
+  | 'trial_loading'
+  | 'login_required'
+  | 'subscription_required';
+
 interface SubscriptionContextValue {
   isPro: boolean;
+  isPaidPro: boolean;
+  isTrialActive: boolean;
+  hasToolAccess: boolean;
+  accessGateState: AccessGateState;
+  accessLoading: boolean;
   proStatus: ProStatusData;
   razorpayConfigured: boolean;
   hasRazorpayKeyId: boolean;
@@ -65,7 +78,14 @@ interface SubscriptionContextValue {
 const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
 
 export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { userProfile } = useAuth();
+  const {
+    authReady,
+    firebaseUser,
+    userProfile,
+    isAdmin,
+    needsPinRegistration,
+    trialStatus,
+  } = useAuth();
   const [proStatus, setProStatus] = useState<ProStatusData>({ active: false });
   const [razorpayConfigured, setRazorpayConfigured] = useState(false);
   const [hasRazorpayKeyId, setHasRazorpayKeyId] = useState(false);
@@ -278,15 +298,26 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, []);
 
+  // Verified active user identity (required for both paid Pro and 5-minute trial)
+  const isVerifiedActiveUser = Boolean(
+    firebaseUser?.emailVerified &&
+      userProfile &&
+      userProfile.status === 'active' &&
+      !needsPinRegistration
+  );
+
   // Sync Pro access from verified Firestore user profile (including Admin grants & cross-device sync)
   const firestoreProActive = Boolean(
-    userProfile &&
-      userProfile.status === 'active' &&
+    isVerifiedActiveUser &&
+      userProfile &&
       userProfile.plan !== 'free' &&
       userProfile.planExpiresAt > Date.now()
   );
 
   const effectiveProStatus = useMemo<ProStatusData>(() => {
+    if (!isVerifiedActiveUser) {
+      return { active: false };
+    }
     if (proStatus.active && (!proStatus.expiresAt || proStatus.expiresAt > Date.now())) {
       return proStatus;
     }
@@ -302,17 +333,46 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       };
     }
     return { active: false };
-  }, [proStatus, firestoreProActive, userProfile]);
+  }, [isVerifiedActiveUser, proStatus, firestoreProActive, userProfile]);
 
-  const isPro = Boolean(
-    effectiveProStatus.active &&
+  const isPaidPro = Boolean(
+    isVerifiedActiveUser &&
+      effectiveProStatus.active &&
       (!effectiveProStatus.expiresAt || effectiveProStatus.expiresAt > Date.now())
   );
+
+  const isTrialActive = Boolean(
+    !isAdmin && !isPaidPro && isVerifiedActiveUser && trialStatus === 'active'
+  );
+
+  const accessLoading = Boolean(
+    !authReady ||
+      (!isAdmin && !isPaidPro && isVerifiedActiveUser && trialStatus === 'loading')
+  );
+
+  const accessGateState: AccessGateState = useMemo(() => {
+    if (isAdmin) return 'admin';
+    if (isPaidPro) return 'paid_pro';
+    if (!authReady) return 'trial_loading';
+    if (!isVerifiedActiveUser) return 'login_required';
+    if (trialStatus === 'loading') return 'trial_loading';
+    if (trialStatus === 'active') return 'trial_active';
+    return 'subscription_required';
+  }, [isAdmin, isPaidPro, authReady, isVerifiedActiveUser, trialStatus]);
+
+  const hasToolAccess = Boolean(isAdmin || isPaidPro || isTrialActive);
+  // All tools including Pro 2x/3x exports work for Admin, Paid Pro, and during the 5-min trial
+  const isPro = hasToolAccess;
 
   return (
     <SubscriptionContext.Provider
       value={{
         isPro,
+        isPaidPro,
+        isTrialActive,
+        hasToolAccess,
+        accessGateState,
+        accessLoading,
         proStatus: effectiveProStatus,
         razorpayConfigured,
         hasRazorpayKeyId,

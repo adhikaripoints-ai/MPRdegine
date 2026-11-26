@@ -500,6 +500,40 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "TrialSession": {
+      "title": "TrialSession",
+      "description": "Server-timestamped 5-minute (300s) one-time trial record bound to a verified user UID",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address",
+          "maxLength": 150
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Fixed trial duration in seconds (strictly 300)"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when the 5-minute trial began"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when trial record was created or reset by admin"
+        }
+      },
+      "required": ["uid", "email", "durationSeconds", "startedAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -518,6 +552,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserAccount" },
       "description": "Private user account profiles with PIN hash, moderation state, and plan"
+    },
+    "/trial_sessions/{userId}": {
+      "schema": { "$ref": "#/entities/TrialSession" },
+      "description": "Tamper-proof server-timestamped 5-minute trial ledger (users can create once, only admin can reset/delete)"
     },
     "/subscriptions/{subId}": {
       "schema": { "$ref": "#/entities/SubscriptionRecord" },

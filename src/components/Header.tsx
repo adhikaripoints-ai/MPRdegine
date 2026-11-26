@@ -19,6 +19,9 @@ import {
   FileText,
   SlidersHorizontal,
   AudioLines,
+  BarChart3,
+  Clock,
+  Lock,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -39,6 +42,7 @@ interface HeaderProps {
   onOpenPdfStudio?: () => void;
   onOpenPhotoStudio?: () => void;
   onOpenAudioStudio?: () => void;
+  onOpenBusinessSuite?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -59,29 +63,34 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPdfStudio,
   onOpenPhotoStudio,
   onOpenAudioStudio,
+  onOpenBusinessSuite,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
   onOpenExport,
 }) => {
   const { lang, setLang, t } = useLanguage();
-  const { isPro, openPricing } = useSubscription();
+  const { isPaidPro, isTrialActive, accessGateState, openPricing } = useSubscription();
   const {
     firebaseUser,
     userProfile,
     isAdmin,
     needsEmailVerification,
     needsPinRegistration,
+    trialSecondsRemaining,
     openUserPanel,
     openAdminPanel,
   } = useAuth();
 
   const needsAction = needsEmailVerification || needsPinRegistration;
+  const trialMm = String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0');
+  const trialSs = String(trialSecondsRemaining % 60).padStart(2, '0');
+  const trialUrgent = isTrialActive && trialSecondsRemaining <= 60;
   const userShortLabel = userProfile?.displayName
     ? userProfile.displayName.split(' ')[0].slice(0, 10)
     : needsAction
     ? pickText(lang, { en: 'Verify', hi: 'वेरिफ़ाई', bn: 'ভেরিফাই' })
-    : pickText(lang, { en: 'Account', hi: 'खाता', bn: 'অ্যাকাউন্ট' });
+    : pickText(lang, { en: 'Login', hi: 'लॉगिन', bn: 'লগইন' });
 
   return (
     <header className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-2.5 sm:py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md sticky top-0 z-40">
@@ -234,6 +243,18 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
         )}
+
+        {onOpenBusinessSuite && (
+          <button
+            onClick={onOpenBusinessSuite}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-amber-300 font-semibold cursor-pointer"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-amber-400" />
+            <span>
+              {pickText(lang, { en: 'Shop Office', hi: 'शॉप ऑफिस', bn: 'শপ অফিস' })}
+            </span>
+          </button>
+        )}
       </nav>
 
       {/* Zone 3: Trilingual Language Switcher + Primary Export Action */}
@@ -323,17 +344,41 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={() => openPricing()}
-          className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer border ${
-            isPro
+          className={`px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer border tabular-nums ${
+            isAdmin
+              ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+              : isPaidPro
               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+              : isTrialActive
+              ? trialUrgent
+                ? 'bg-rose-500/20 border-rose-500/60 text-rose-200 animate-pulse'
+                : 'bg-sky-500/15 border-sky-500/40 text-sky-200 hover:bg-sky-500/25'
+              : accessGateState === 'subscription_required'
+              ? 'bg-rose-500/20 border-rose-500/50 text-rose-200 hover:bg-rose-500/30'
               : 'bg-slate-900 border-amber-500/40 text-amber-300 hover:bg-amber-500/15'
           }`}
-          title="Bharat Design Pro"
+          title={
+            isTrialActive
+              ? `5-Minute Free Trial: ${trialMm}:${trialSs} remaining`
+              : 'Bharat Design Pro'
+          }
         >
-          <Crown className="w-3.5 h-3.5 text-amber-400" />
+          {isTrialActive ? (
+            <Clock className={`w-3.5 h-3.5 ${trialUrgent ? 'text-rose-400' : 'text-sky-400'}`} />
+          ) : accessGateState === 'subscription_required' ? (
+            <Lock className="w-3.5 h-3.5 text-rose-400" />
+          ) : (
+            <Crown className="w-3.5 h-3.5 text-amber-400" />
+          )}
           <span className="hidden xs:inline sm:inline">
-            {isPro
+            {isAdmin
+              ? 'ADMIN'
+              : isPaidPro
               ? 'PRO'
+              : isTrialActive
+              ? `${trialMm}:${trialSs}`
+              : accessGateState === 'subscription_required'
+              ? pickText(lang, { en: 'Subscribe', hi: 'सब्सक्राइब', bn: 'সাবস্ক্রাইব' })
               : pickText(lang, { en: 'Go Pro', hi: 'प्रो बनें', bn: 'Pro' })}
           </span>
         </button>

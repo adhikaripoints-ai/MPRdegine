@@ -125,4 +125,26 @@ export const DIRTY_DOZEN_CASES = [
     payload: { feedbackId: 'fb_spoof', userId: 'u1', status: 'shipped', adminReply: 'Free Pro granted' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '17. User forging trial duration > 300s or future startedAt on /trial_sessions/u1',
+    path: '/trial_sessions/u1',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { uid: 'u1', email: 'u1@gmail.com', durationSeconds: 999999 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '18. Regular user trying to update or delete own /trial_sessions/u1 to reset timer',
+    path: '/trial_sessions/u1',
+    operation: 'delete',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '19. Cross-user read attempt on /trial_sessions/u2',
+    path: '/trial_sessions/u2',
+    operation: 'get',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

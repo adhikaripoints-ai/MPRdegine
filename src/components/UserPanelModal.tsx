@@ -30,6 +30,7 @@ export const UserPanelModal: React.FC = () => {
     isAdmin,
     needsEmailVerification,
     needsPinRegistration,
+    trialSecondsRemaining,
     isUserPanelOpen,
     closeUserPanel,
     openAdminPanel,
@@ -42,7 +43,7 @@ export const UserPanelModal: React.FC = () => {
     updateSecurityPin,
     logoutUser,
   } = useAuth();
-  const { isPro, plans, openPricing } = useSubscription();
+  const { isPaidPro, isTrialActive, accessGateState, plans, openPricing } = useSubscription();
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('register');
   const [name, setName] = useState('');
@@ -654,13 +655,25 @@ export const UserPanelModal: React.FC = () => {
                     </div>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${
-                      isPro
+                    className={`text-[10px] font-bold px-2 py-1 rounded-lg border tabular-nums ${
+                      isAdmin
+                        ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                        : isPaidPro
                         ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                        : 'bg-slate-900 border-slate-700 text-slate-300'
+                        : isTrialActive
+                        ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                        : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
                     }`}
                   >
-                    {isPro ? formatPlanDisplayName(userProfile.plan, plans).toUpperCase() : 'FREE PLAN'}
+                    {isAdmin
+                      ? 'ADMIN UNLIMITED'
+                      : isPaidPro
+                      ? formatPlanDisplayName(userProfile.plan, plans).toUpperCase()
+                      : isTrialActive
+                      ? `5M TRIAL · ${String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:${String(trialSecondsRemaining % 60).padStart(2, '0')}`
+                      : accessGateState === 'subscription_required'
+                      ? 'TRIAL EXPIRED'
+                      : 'LOCKED'}
                   </span>
                 </div>
 
@@ -688,7 +701,7 @@ export const UserPanelModal: React.FC = () => {
                     className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-semibold cursor-pointer"
                   >
                     <Crown className="w-3.5 h-3.5" />
-                    <span>{isPro ? 'Manage Pro' : 'Upgrade Pro'}</span>
+                    <span>{isPaidPro ? 'Manage Pro' : 'Subscribe Pro'}</span>
                   </button>
                 </div>
 

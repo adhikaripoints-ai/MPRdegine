@@ -43,6 +43,7 @@ import {
   SubscriptionHistoryDoc,
   WalletTransactionDoc,
   AccountStatus,
+  TrialSessionDoc,
 } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
@@ -143,6 +144,7 @@ export const AdminPanelModal: React.FC = () => {
   const [usersList, setUsersList] = useState<UserProfileDoc[]>([]);
   const [subsList, setSubsList] = useState<SubscriptionHistoryDoc[]>([]);
   const [walletList, setWalletList] = useState<WalletTransactionDoc[]>([]);
+  const [trialSessionsMap, setTrialSessionsMap] = useState<Record<string, TrialSessionDoc>>({});
   const [allCustomPlans, setAllCustomPlans] = useState<CustomPlanRecord[]>([]);
   const [feedbackList, setFeedbackList] = useState<FeedbackEntryDoc[]>([]);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -204,12 +206,25 @@ export const AdminPanelModal: React.FC = () => {
       (error) => handleFirestoreError(error, OperationType.LIST, 'feedback_entries')
     );
 
+    const unsubTrials = onSnapshot(
+      collection(db, 'trial_sessions'),
+      (snap) => {
+        const map: Record<string, TrialSessionDoc> = {};
+        for (const d of snap.docs) {
+          map[d.id] = d.data() as TrialSessionDoc;
+        }
+        setTrialSessionsMap(map);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'trial_sessions')
+    );
+
     return () => {
       unsubUsers();
       unsubSubs();
       unsubWallet();
       unsubCustomPlans();
       unsubFeedback();
+      unsubTrials();
     };
   }, [isAdminPanelOpen, isAdmin]);
 
@@ -490,6 +505,24 @@ export const AdminPanelModal: React.FC = () => {
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${targetUser.uid}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleResetUserTrial = async (targetUser: UserProfileDoc) => {
+    setBusyId(targetUser.uid);
+    try {
+      await updateDoc(doc(db, 'trial_sessions', targetUser.uid), {
+        uid: targetUser.uid,
+        email: targetUser.email,
+        durationSeconds: 300,
+        startedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      notify(`Granted fresh 5-minute trial to ${targetUser.email}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `trial_sessions/${targetUser.uid}`);
     } finally {
       setBusyId(null);
     }
@@ -1341,6 +1374,23 @@ export const AdminPanelModal: React.FC = () => {
                   {filteredUsers.map((u) => {
                     const isUserPro = u.plan !== 'free' && u.planExpiresAt > Date.now();
                     const isSelf = u.uid === firebaseUser?.uid;
+                    const trialRec = trialSessionsMap[u.uid];
+                    const trialStartMs =
+                      trialRec?.startedAt && typeof trialRec.startedAt.toMillis === 'function'
+                        ? trialRec.startedAt.toMillis()
+                        : typeof trialRec?.startedAt?.seconds === 'number'
+                        ? trialRec.startedAt.seconds * 1000
+                        : 0;
+                    const trialLeftSec =
+                      trialStartMs > 0
+                        ? Math.max(
+                            0,
+                            Math.ceil(
+                              ((trialRec?.durationSeconds || 300) * 1000 - (Date.now() - trialStartMs)) /
+                                1000
+                            )
+                          )
+                        : 0;
                     return (
                       <div
                         key={u.uid}
@@ -1366,6 +1416,19 @@ export const AdminPanelModal: React.FC = () => {
                               {isUserPro && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
                                   {formatPlanDisplayName(u.plan, plans)}
+                                </span>
+                              )}
+                              {!isSelf && !isUserPro && trialRec && (
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded tabular-nums ${
+                                    trialLeftSec > 0
+                                      ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                                      : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                  }`}
+                                >
+                                  {trialLeftSec > 0
+                                    ? `Trial ${String(Math.floor(trialLeftSec / 60)).padStart(2, '0')}:${String(trialLeftSec % 60).padStart(2, '0')} left`
+                                    : '5m Trial Expired'}
                                 </span>
                               )}
                               {u.emailVerified && (
@@ -1457,6 +1520,18 @@ export const AdminPanelModal: React.FC = () => {
                                 <Crown className="w-3 h-3" />
                                 <span>{isUserPro ? 'Revoke Pro' : 'Grant Pro'}</span>
                               </button>
+
+                              {trialRec && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === u.uid}
+                                  onClick={() => handleResetUserTrial(u)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-bold cursor-pointer"
+                                  title="Give user another 5-minute full trial"
+                                >
+                                  Reset 5m Trial
+                                </button>
+                              )}
 
                               <button
                                 type="button"

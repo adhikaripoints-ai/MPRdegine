@@ -124,6 +124,16 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidTrialSession(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'durationSeconds', 'startedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'durationSeconds', 'startedAt', 'updatedAt']) &&
+        isValidId(data.uid) && data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.durationSeconds is number && data.durationSeconds == 300 &&
+        data.startedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidSubscription(data, subId) {
       return data.keys().hasAll([
           'subId', 'userId', 'userEmail', 'userName', 'planId',
@@ -315,6 +325,34 @@ service cloud.firestore {
             )
           )
         );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Tamper-proof 5-minute (300s) server-timestamped user trial ledger
+    match /trial_sessions/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isValidId(userId) &&
+        isEmailVerified() &&
+        isOwner(userId) &&
+        isValidTrialSession(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().durationSeconds == 300 &&
+        incoming().startedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+
+      allow update: if isValidId(userId) &&
+        isAdmin() &&
+        isValidTrialSession(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().startedAt == request.time &&
+        incoming().updatedAt == request.time;
 
       allow delete: if isValidId(userId) && isAdmin();
     }

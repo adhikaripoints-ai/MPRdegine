@@ -86,6 +86,23 @@ export interface WalletTransactionDoc {
   createdAt?: any;
 }
 
+export interface TrialSessionDoc {
+  uid: string;
+  email: string;
+  durationSeconds: number;
+  startedAt?: any;
+  updatedAt?: any;
+}
+
+export type TrialStatus =
+  | 'unauthenticated'
+  | 'loading'
+  | 'active'
+  | 'expired'
+  | 'admin';
+
+export const TRIAL_DURATION_SECONDS = 300; // Strictly 5 minutes
+
 export interface ModerationLock {
   status: 'banned' | 'blocked' | 'kicked';
   reason: string;
@@ -106,6 +123,10 @@ interface AuthContextValue {
   isAdmin: boolean;
   needsEmailVerification: boolean;
   needsPinRegistration: boolean;
+  trialSession: TrialSessionDoc | null;
+  trialStatus: TrialStatus;
+  trialSecondsRemaining: number;
+  trialActive: boolean;
   moderationLock: ModerationLock | null;
   isUserPanelOpen: boolean;
   isAdminPanelOpen: boolean;
@@ -154,6 +175,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userSubscriptions, setUserSubscriptions] = useState<SubscriptionHistoryDoc[]>([]);
   const [isAdminDoc, setIsAdminDoc] = useState(false);
   const [needsPinRegistration, setNeedsPinRegistration] = useState(false);
+  const [trialSession, setTrialSession] = useState<TrialSessionDoc | null>(null);
+  const [trialStartMs, setTrialStartMs] = useState<number | null>(null);
+  const [trialLoaded, setTrialLoaded] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const creatingTrialUidRef = React.useRef<string | null>(null);
+  const pendingTrialStartMapRef = React.useRef<Record<string, number>>({});
   const [moderationLock, setModerationLock] = useState<ModerationLock | null>(null);
   const [isUserPanelOpen, setIsUserPanelOpen] = useState(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
@@ -302,6 +329,127 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unsubSubs();
     };
   }, [authReady, firebaseUser]);
+
+  // Tamper-proof Firestore 5-minute trial tracker (auto-starts on first verified login; admin exempt)
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (
+      !firebaseUser ||
+      !firebaseUser.emailVerified ||
+      !userProfile ||
+      userProfile.status !== 'active' ||
+      needsPinRegistration
+    ) {
+      setTrialSession(null);
+      setTrialStartMs(null);
+      setTrialLoaded(false);
+      creatingTrialUidRef.current = null;
+      return;
+    }
+
+    if (isAdmin) {
+      setTrialSession(null);
+      setTrialStartMs(null);
+      setTrialLoaded(true);
+      return;
+    }
+
+    const trialPath = `trial_sessions/${firebaseUser.uid}`;
+    setTrialLoaded(false);
+
+    const unsubTrial = onSnapshot(
+      doc(db, 'trial_sessions', firebaseUser.uid),
+      async (snapshot) => {
+        if (!snapshot.exists()) {
+          if (creatingTrialUidRef.current === firebaseUser.uid) {
+            return;
+          }
+          creatingTrialUidRef.current = firebaseUser.uid;
+          pendingTrialStartMapRef.current[firebaseUser.uid] = Date.now();
+          try {
+            await setDoc(doc(db, 'trial_sessions', firebaseUser.uid), {
+              uid: firebaseUser.uid,
+              email: (firebaseUser.email || userProfile.email).slice(0, 150),
+              durationSeconds: TRIAL_DURATION_SECONDS,
+              startedAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } catch (err) {
+            creatingTrialUidRef.current = null;
+            handleFirestoreError(err, OperationType.WRITE, trialPath);
+          }
+          return;
+        }
+
+        const data = snapshot.data() as TrialSessionDoc;
+        setTrialSession(data);
+        let startMillis: number | null = null;
+        if (data.startedAt && typeof data.startedAt.toMillis === 'function') {
+          startMillis = data.startedAt.toMillis();
+        } else if (typeof data.startedAt?.seconds === 'number') {
+          startMillis = data.startedAt.seconds * 1000;
+        } else if (pendingTrialStartMapRef.current[firebaseUser.uid]) {
+          startMillis = pendingTrialStartMapRef.current[firebaseUser.uid];
+        } else {
+          startMillis = Date.now();
+        }
+        setTrialStartMs(startMillis);
+        setNowMs(Date.now());
+        setTrialLoaded(true);
+      },
+      (error) => {
+        setTrialLoaded(true);
+        handleFirestoreError(error, OperationType.GET, trialPath);
+      }
+    );
+
+    return () => {
+      unsubTrial();
+    };
+  }, [authReady, firebaseUser, userProfile, needsPinRegistration, isAdmin]);
+
+  // 1-second precision countdown ticker while trial is running
+  const trialDurationSec = trialSession?.durationSeconds || TRIAL_DURATION_SECONDS;
+  const trialSecondsRemaining = React.useMemo(() => {
+    if (isAdmin) return TRIAL_DURATION_SECONDS;
+    if (!trialLoaded || trialStartMs === null) return 0;
+    const elapsedMs = Math.max(0, nowMs - trialStartMs);
+    const remainingMs = trialDurationSec * 1000 - elapsedMs;
+    return Math.max(0, Math.ceil(remainingMs / 1000));
+  }, [isAdmin, trialLoaded, trialStartMs, trialDurationSec, nowMs]);
+
+  const trialStatus: TrialStatus = React.useMemo(() => {
+    if (isAdmin) return 'admin';
+    if (
+      !firebaseUser ||
+      !firebaseUser.emailVerified ||
+      !userProfile ||
+      userProfile.status !== 'active' ||
+      needsPinRegistration
+    ) {
+      return 'unauthenticated';
+    }
+    if (!trialLoaded) return 'loading';
+    return trialSecondsRemaining > 0 ? 'active' : 'expired';
+  }, [
+    isAdmin,
+    firebaseUser,
+    userProfile,
+    needsPinRegistration,
+    trialLoaded,
+    trialSecondsRemaining,
+  ]);
+
+  const trialActive = trialStatus === 'active';
+
+  useEffect(() => {
+    if (trialStatus !== 'active') return;
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [trialStatus]);
 
   const signInWithGoogle = useCallback(async () => {
     try {
@@ -732,6 +880,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAdmin,
         needsEmailVerification,
         needsPinRegistration,
+        trialSession,
+        trialStatus,
+        trialSecondsRemaining,
+        trialActive,
         moderationLock,
         isUserPanelOpen,
         isAdminPanelOpen,

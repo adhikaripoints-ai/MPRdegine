@@ -510,9 +510,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         if (locked) {
                           openPricing(
                             pickText(lang, {
-                              en: 'Upgrade to Bharat Design Pro to unlock 2x HD and 3x Ultra-HD flex-board exports (1x & SVG remain 100% free).',
-                              hi: '2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट के लिए भारत डिज़ाइन प्रो लें (1x और SVG हमेशा फ्री हैं)।',
-                              bn: '2x HD ও 3x Ultra-HD ফ্লেক্স প্রিন্ট এক্সপোর্ট পেতে প্রো প্ল্যান নিন (1x ও SVG সবসময় ফ্রি)।',
+                              en: 'Activate a Bharat Design Pro subscription for uninterrupted 2x HD and 3x Ultra-HD flex-board exports.',
+                              hi: '2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट जारी रखने के लिए भारत डिज़ाइन प्रो लें।',
+                              bn: '2x HD ও 3x Ultra-HD ফ্লেক্স প্রিন্ট এক্সপোর্ট পেতে প্রো সাবস্ক্রিপশন নিন।',
                             })
                           );
                           return;
@@ -529,7 +529,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     >
                       {locked && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
                       <span>
-                        {s}x {s === 1 ? '(Free)' : s === 2 ? '(HD)' : '(Ultra)'}
+                        {s}x {s === 1 ? '(1x)' : s === 2 ? '(2x HD)' : '(3x Ultra)'}
                       </span>
                     </button>
                   );

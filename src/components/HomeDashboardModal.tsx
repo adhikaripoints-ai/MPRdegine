@@ -17,9 +17,11 @@ import {
   FileText,
   SlidersHorizontal,
   AudioLines,
+  BarChart3,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { useAuth } from '../contexts/AuthContext';
 
 interface HomeDashboardModalProps {
   isOpen: boolean;
@@ -35,6 +37,7 @@ interface HomeDashboardModalProps {
   onOpenPdfStudio?: () => void;
   onOpenPhotoStudio?: () => void;
   onOpenAudioStudio?: () => void;
+  onOpenBusinessSuite?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -53,11 +56,13 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenPdfStudio,
   onOpenPhotoStudio,
   onOpenAudioStudio,
+  onOpenBusinessSuite,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
   const { lang, setLang, t } = useLanguage();
-  const { isPro, openPricing } = useSubscription();
+  const { isPaidPro, isTrialActive, openPricing } = useSubscription();
+  const { isAdmin, trialSecondsRemaining } = useAuth();
 
   if (!isOpen) return null;
 
@@ -452,6 +457,40 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
             </div>
           )}
 
+          {/* Quick Feature: Bharat Business & Shop Office Suite */}
+          {onOpenBusinessSuite && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenBusinessSuite();
+              }}
+              className="p-4 bg-gradient-to-r from-amber-500/10 via-slate-950 to-emerald-500/10 border border-amber-500/35 hover:border-amber-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center text-amber-300 shrink-0">
+                  <BarChart3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors">
+                    {pickText(lang, {
+                      en: 'Shop Office Suite — Analytics Board, GST Billing & Stock',
+                      hi: 'शॉप ऑफिस सूट — डेटा बोर्ड, GST बिलिंग, स्टॉक व खाता',
+                      bn: 'শপ অফিস স্যুট — ডেটা অ্যানালিটিক্স, GST বিল, স্টক ও খাতা',
+                    })}
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Track daily sales & expenses with charts, export CSV/PDF, build GST invoices with UPI QR, manage Stock/Khata & Price Tags.',
+                      hi: 'दैनिक बिक्री चार्ट, CSV/PDF रिपोर्ट, UPI QR सहित GST बिल, स्टॉक/खाता व प्राइस टैग बनाएँ।',
+                      bn: 'দৈনিক বিক্রি-খরচের চার্ট, CSV/PDF রিপোর্ট, UPI QR-সহ GST বিল, স্টক/খাতা ও প্রাইস ট্যাগ তৈরি করুন।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
           {/* Bharat Design Pro Subscription Card */}
           <div
             onClick={() => {
@@ -467,11 +506,23 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors flex items-center gap-2 flex-wrap">
                   <span>
-                    {isPro
+                    {isAdmin
+                      ? pickText(lang, {
+                          en: 'Admin Unlimited Studio Access',
+                          hi: 'एडमिन अनलिमिटेड स्टूडियो एक्सेस',
+                          bn: 'অ্যাডমিন আনলিমিটেড স্টুডিও অ্যাক্সেস',
+                        })
+                      : isPaidPro
                       ? pickText(lang, {
                           en: 'Bharat Design Pro Active',
                           hi: 'भारत डिज़ाइन प्रो सक्रिय',
                           bn: 'Bharat Design Pro চালু আছে',
+                        })
+                      : isTrialActive
+                      ? pickText(lang, {
+                          en: `5-Min Trial Active (${String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:${String(trialSecondsRemaining % 60).padStart(2, '0')} left)`,
+                          hi: `5 मिनट ट्रायल सक्रिय (${String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:${String(trialSecondsRemaining % 60).padStart(2, '0')} शेष)`,
+                          bn: `৫ মিনিট ট্রায়াল চালু (${String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:${String(trialSecondsRemaining % 60).padStart(2, '0')} বাকি)`,
                         })
                       : pickText(lang, {
                           en: 'Upgrade to Bharat Design Pro',
@@ -480,7 +531,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                         })}
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                    {isPro ? 'PRO' : '₹99/mo · Razorpay'}
+                    {isAdmin ? 'ADMIN' : isPaidPro ? 'PRO' : isTrialActive ? 'TRIAL' : '₹99/mo · Razorpay'}
                   </span>
                 </h4>
                 <p className="text-xs text-slate-400">

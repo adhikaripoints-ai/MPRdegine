@@ -35,10 +35,12 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { UserPanelModal } from './components/UserPanelModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { ModerationLockOverlay } from './components/ModerationLockOverlay';
+import { StrictAccessGateOverlay } from './components/StrictAccessGateOverlay';
 import { FeedbackModal } from './components/FeedbackModal';
 import { PdfStudioModal } from './components/PdfStudioModal';
 import { PhotoStudioModal } from './components/PhotoStudioModal';
 import { AudioStudioModal } from './components/AudioStudioModal';
+import { BusinessSuiteModal } from './components/BusinessSuiteModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
@@ -62,6 +64,7 @@ import {
   FileText,
   SlidersHorizontal,
   AudioLines,
+  BarChart3,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -103,7 +106,13 @@ function loadSavedProject(): DesignProject {
 
 export default function App() {
   const { lang, t } = useLanguage();
-  const { isPro, openPricing } = useSubscription();
+  const {
+    isPaidPro,
+    isTrialActive,
+    hasToolAccess,
+    accessGateState,
+    openPricing,
+  } = useSubscription();
   const { userProfile, isAdmin, openUserPanel, openAdminPanel } = useAuth();
   const [currentMode, setCurrentMode] = useState<DesignMode>('banner');
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -120,6 +129,7 @@ export default function App() {
   const [isPdfStudioOpen, setIsPdfStudioOpen] = useState(false);
   const [isPhotoStudioOpen, setIsPhotoStudioOpen] = useState(false);
   const [isAudioStudioOpen, setIsAudioStudioOpen] = useState(false);
+  const [isBusinessSuiteOpen, setIsBusinessSuiteOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -130,6 +140,52 @@ export default function App() {
 
   // Mobile active drawer state
   const [mobileTab, setMobileTab] = useState<MobileTab>('canvas');
+
+  // Strict hard access gate: auto-close all tool modals immediately if trial expires or user signs out
+  useEffect(() => {
+    if (hasToolAccess) return;
+    setIsDashboardOpen(false);
+    setIsBannerWizardOpen(false);
+    setIsLogoWizardOpen(false);
+    setIsAdWizardOpen(false);
+    setIsIdCardWizardOpen(false);
+    setIsCertificateWizardOpen(false);
+    setIsSavedProjectsOpen(false);
+    setIsFeedbackOpen(false);
+    setIsPdfStudioOpen(false);
+    setIsPhotoStudioOpen(false);
+    setIsAudioStudioOpen(false);
+    setIsBusinessSuiteOpen(false);
+    setIsAiImageOpen(false);
+    setIsAiCopyOpen(false);
+    setIsTemplatesOpen(false);
+    setIsExportOpen(false);
+    setIsQrCodeOpen(false);
+    setIsShortcutsOpen(false);
+    setMobileTab('canvas');
+  }, [hasToolAccess]);
+
+  const guardToolAccess = useCallback(
+    (action?: () => void) => {
+      if (hasToolAccess) {
+        action?.();
+        return true;
+      }
+      if (accessGateState === 'login_required') {
+        openUserPanel();
+      } else if (accessGateState === 'subscription_required') {
+        openPricing(
+          pickText(lang, {
+            en: 'Your 5-minute trial has expired. Subscribe to a Pro plan to unlock all studio tools.',
+            hi: 'आपका 5 मिनट का ट्रायल समाप्त हो गया है। सभी टूल्स अनलॉक करने के लिए प्रो प्लान लें।',
+            bn: 'আপনার ৫ মিনিটের ট্রায়াল শেষ হয়ে গেছে। সব টুল আনলক করতে Pro সাবস্ক্রিপশন নিন।',
+          })
+        );
+      }
+      return false;
+    },
+    [hasToolAccess, accessGateState, openUserPanel, openPricing, lang]
+  );
 
   // Full-featured Undo/Redo design history state manager (restores Auto-Saved project)
   const {
@@ -621,6 +677,7 @@ export default function App() {
   // Keyboard shortcuts for layer delete, duplicate, nudge, save, export & help
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!hasToolAccess) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -644,13 +701,13 @@ export default function App() {
 
       if (isModifier && keyLower === 'e') {
         e.preventDefault();
-        setIsExportOpen(true);
+        guardToolAccess(() => setIsExportOpen(true));
         return;
       }
 
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
-        setIsShortcutsOpen((prev) => !prev);
+        guardToolAccess(() => setIsShortcutsOpen((prev) => !prev));
         return;
       }
 
@@ -695,6 +752,8 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    hasToolAccess,
+    guardToolAccess,
     selectedLayer,
     project.selectedLayerId,
     isShortcutsOpen,
@@ -706,22 +765,23 @@ export default function App() {
       {/* Top Bar Header */}
       <Header
         currentMode={currentMode}
-        onOpenDashboard={() => setIsDashboardOpen(true)}
-        onOpenPhotoGen={() => setIsAiImageOpen(true)}
-        onOpenBannerWizard={() => setIsBannerWizardOpen(true)}
-        onOpenLogoWizard={() => setIsLogoWizardOpen(true)}
-        onOpenAdWizard={() => setIsAdWizardOpen(true)}
-        onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
-        onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
-        onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
-        onOpenFeedback={() => setIsFeedbackOpen(true)}
-        onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
-        onOpenPhotoStudio={() => setIsPhotoStudioOpen(true)}
-        onOpenAudioStudio={() => setIsAudioStudioOpen(true)}
-        onOpenTemplates={() => setIsTemplatesOpen(true)}
-        onOpenAiCopy={() => setIsAiCopyOpen(true)}
-        onOpenQrGenerator={() => setIsQrCodeOpen(true)}
-        onOpenExport={() => setIsExportOpen(true)}
+        onOpenDashboard={() => guardToolAccess(() => setIsDashboardOpen(true))}
+        onOpenPhotoGen={() => guardToolAccess(() => setIsAiImageOpen(true))}
+        onOpenBannerWizard={() => guardToolAccess(() => setIsBannerWizardOpen(true))}
+        onOpenLogoWizard={() => guardToolAccess(() => setIsLogoWizardOpen(true))}
+        onOpenAdWizard={() => guardToolAccess(() => setIsAdWizardOpen(true))}
+        onOpenIdCardWizard={() => guardToolAccess(() => setIsIdCardWizardOpen(true))}
+        onOpenCertificateWizard={() => guardToolAccess(() => setIsCertificateWizardOpen(true))}
+        onOpenSavedProjects={() => guardToolAccess(() => setIsSavedProjectsOpen(true))}
+        onOpenFeedback={() => guardToolAccess(() => setIsFeedbackOpen(true))}
+        onOpenPdfStudio={() => guardToolAccess(() => setIsPdfStudioOpen(true))}
+        onOpenPhotoStudio={() => guardToolAccess(() => setIsPhotoStudioOpen(true))}
+        onOpenAudioStudio={() => guardToolAccess(() => setIsAudioStudioOpen(true))}
+        onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
+        onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
+        onOpenAiCopy={() => guardToolAccess(() => setIsAiCopyOpen(true))}
+        onOpenQrGenerator={() => guardToolAccess(() => setIsQrCodeOpen(true))}
+        onOpenExport={() => guardToolAccess(() => setIsExportOpen(true))}
       />
 
       {/* Main Studio Body */}
@@ -759,7 +819,7 @@ export default function App() {
                 onToggleVisibility={handleToggleVisibility}
                 onToggleLock={handleToggleLock}
                 onDeleteLayer={handleDeleteLayer}
-                onOpenAiGenerator={() => setIsAiImageOpen(true)}
+                onOpenAiGenerator={() => guardToolAccess(() => setIsAiImageOpen(true))}
                 onChangePreset={handleChangePreset}
                 onUploadImage={handleUploadImage}
                 onUndo={undo}
@@ -786,8 +846,8 @@ export default function App() {
             canRedo={canRedo}
             saveStatus={saveStatus}
             onForceSave={handleForceSave}
-            onOpenShortcuts={() => setIsShortcutsOpen(true)}
-            onOpenExport={() => setIsExportOpen(true)}
+            onOpenShortcuts={() => guardToolAccess(() => setIsShortcutsOpen(true))}
+            onOpenExport={() => guardToolAccess(() => setIsExportOpen(true))}
             svgRef={svgRef}
           />
         </div>
@@ -822,7 +882,7 @@ export default function App() {
                 onDeleteLayer={handleDeleteLayer}
                 onDuplicateLayer={handleDuplicateLayer}
                 onUpdateBackground={handleUpdateBackground}
-                onOpenAiGenerator={() => setIsAiImageOpen(true)}
+                onOpenAiGenerator={() => guardToolAccess(() => setIsAiImageOpen(true))}
                 onReorderLayers={handleReorderLayers}
               />
             </div>
@@ -1034,15 +1094,39 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsBusinessSuiteOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors col-span-2"
+              >
+                <BarChart3 className="w-4 h-4 text-amber-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Shop Office & Data Analytics',
+                    hi: 'शॉप ऑफिस व डेटा एनालिटिक्स',
+                    bn: 'শপ অফিস ও ডেটা অ্যানালিটিক্স',
+                  })}
+                </div>
+                <div className="text-[10px] text-amber-300">
+                  Sales Charts · GST Invoice · Stock & Khata · Price Tags
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   openPricing();
                 }}
                 className="p-3 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
               >
                 <Crown className="w-4 h-4 text-amber-400 mb-1" />
                 <div className="font-bold text-white">
-                  {isPro
+                  {isAdmin
+                    ? 'Admin Unlimited'
+                    : isPaidPro
                     ? 'Pro Active'
-                    : pickText(lang, { en: 'Go Pro', hi: 'प्रो प्लान', bn: 'Pro প্ল্যান' })}
+                    : isTrialActive
+                    ? '5m Trial Active'
+                    : pickText(lang, { en: 'Subscribe Pro', hi: 'प्रो प्लान', bn: 'Pro প্ল্যান' })}
                 </div>
                 <div className="text-[10px] text-amber-300">Razorpay · ₹99/mo</div>
               </button>
@@ -1106,28 +1190,32 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar */}
       <MobileBottomNav
         activeTab={mobileTab}
-        onSelectTab={setMobileTab}
-        onOpenExport={() => setIsExportOpen(true)}
+        onSelectTab={(tab) => guardToolAccess(() => setMobileTab(tab))}
+        onOpenExport={() => guardToolAccess(() => setIsExportOpen(true))}
         selectedLayerName={selectedLayer?.name}
       />
+
+      {/* Strict Hard Access Gate (Login Mandatory -> 5m Trial -> Subscription Required; Admin Exempt) */}
+      <StrictAccessGateOverlay />
 
       {/* Home Dashboard Modal */}
       <HomeDashboardModal
         isOpen={isDashboardOpen}
         onClose={() => setIsDashboardOpen(false)}
-        onOpenPhotoGen={() => setIsAiImageOpen(true)}
-        onOpenBannerWizard={() => setIsBannerWizardOpen(true)}
-        onOpenLogoWizard={() => setIsLogoWizardOpen(true)}
-        onOpenAdWizard={() => setIsAdWizardOpen(true)}
-        onOpenIdCardWizard={() => setIsIdCardWizardOpen(true)}
-        onOpenCertificateWizard={() => setIsCertificateWizardOpen(true)}
-        onOpenSavedProjects={() => setIsSavedProjectsOpen(true)}
-        onOpenFeedback={() => setIsFeedbackOpen(true)}
-        onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
-        onOpenPhotoStudio={() => setIsPhotoStudioOpen(true)}
-        onOpenAudioStudio={() => setIsAudioStudioOpen(true)}
-        onOpenTemplates={() => setIsTemplatesOpen(true)}
-        onOpenQrCode={() => setIsQrCodeOpen(true)}
+        onOpenPhotoGen={() => guardToolAccess(() => setIsAiImageOpen(true))}
+        onOpenBannerWizard={() => guardToolAccess(() => setIsBannerWizardOpen(true))}
+        onOpenLogoWizard={() => guardToolAccess(() => setIsLogoWizardOpen(true))}
+        onOpenAdWizard={() => guardToolAccess(() => setIsAdWizardOpen(true))}
+        onOpenIdCardWizard={() => guardToolAccess(() => setIsIdCardWizardOpen(true))}
+        onOpenCertificateWizard={() => guardToolAccess(() => setIsCertificateWizardOpen(true))}
+        onOpenSavedProjects={() => guardToolAccess(() => setIsSavedProjectsOpen(true))}
+        onOpenFeedback={() => guardToolAccess(() => setIsFeedbackOpen(true))}
+        onOpenPdfStudio={() => guardToolAccess(() => setIsPdfStudioOpen(true))}
+        onOpenPhotoStudio={() => guardToolAccess(() => setIsPhotoStudioOpen(true))}
+        onOpenAudioStudio={() => guardToolAccess(() => setIsAudioStudioOpen(true))}
+        onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
+        onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
+        onOpenQrCode={() => guardToolAccess(() => setIsQrCodeOpen(true))}
       />
 
       {/* Business Banner Maker Wizard */}
@@ -1209,7 +1297,7 @@ export default function App() {
         onClose={() => setIsExportOpen(false)}
         project={project}
         svgRef={svgRef}
-        onOpenPdfStudio={() => setIsPdfStudioOpen(true)}
+        onOpenPdfStudio={() => guardToolAccess(() => setIsPdfStudioOpen(true))}
       />
 
       {/* Bharat QR Code Generator Modal */}
@@ -1260,6 +1348,14 @@ export default function App() {
       <AudioStudioModal
         isOpen={isAudioStudioOpen}
         onClose={() => setIsAudioStudioOpen(false)}
+      />
+
+      {/* Bharat Business & Shop Office Suite */}
+      <BusinessSuiteModal
+        isOpen={isBusinessSuiteOpen}
+        onClose={() => setIsBusinessSuiteOpen(false)}
+        defaultShopName={project.title}
+        onAddToCanvas={(dataUrl, label) => handleAddAsImageLayer(dataUrl, label)}
       />
 
       {/* Keyboard Shortcuts & Reset Modal */}

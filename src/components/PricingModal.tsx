@@ -33,7 +33,9 @@ import {
 export const PricingModal: React.FC = () => {
   const { lang } = useLanguage();
   const {
-    isPro,
+    isPaidPro,
+    isTrialActive,
+    accessGateState,
     proStatus,
     razorpayConfigured,
     hasRazorpayKeyId,
@@ -59,6 +61,7 @@ export const PricingModal: React.FC = () => {
     isAdmin,
     needsEmailVerification,
     needsPinRegistration,
+    trialSecondsRemaining,
     openUserPanel,
     openAdminPanel,
     recordInitiatedSubscription,
@@ -412,7 +415,57 @@ export const PricingModal: React.FC = () => {
 
         {/* Body */}
         <div ref={bodyScrollRef} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
-          {upgradeReason && !isPro && (
+          {isAdmin && (
+            <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>
+                  {pickText(lang, {
+                    en: 'Admin Account Active — All tools, exports & workspaces are permanently unlocked for you.',
+                    hi: 'एडमिन अकाउंट सक्रिय — आपके लिए सभी टूल्स और एक्सपोर्ट हमेशा अनलॉक हैं।',
+                    bn: 'অ্যাডমিন অ্যাকাউন্ট চালু — আপনার জন্য সব টুলস ও এক্সপোর্ট চিরকাল আনলক করা আছে।',
+                  })}
+                </span>
+              </div>
+              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">
+                ADMIN UNLIMITED
+              </span>
+            </div>
+          )}
+
+          {isTrialActive && !isPaidPro && !isAdmin && (
+            <div className="p-3.5 rounded-xl bg-sky-500/15 border border-sky-500/40 text-xs text-sky-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
+                <span>
+                  {pickText(lang, {
+                    en: '5-Minute Full Trial Running — Subscribe before timer ends to keep uninterrupted access to all tools.',
+                    hi: '5 मिनट का फुल ट्रायल चल रहा है — सभी टूल्स चालू रखने के लिए समय समाप्त होने से पहले सब्सक्राइब करें।',
+                    bn: '৫ মিনিটের ফুল ট্রায়াল চলছে — সময় শেষ হওয়ার আগেই সব টুলস চালু রাখতে সাবস্ক্রাইব করুন।',
+                  })}
+                </span>
+              </div>
+              <span className="font-mono font-black text-amber-300 bg-slate-950 border border-amber-500/40 px-2.5 py-1 rounded-lg shrink-0 tabular-nums">
+                {String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:
+                {String(trialSecondsRemaining % 60).padStart(2, '0')}
+              </span>
+            </div>
+          )}
+
+          {accessGateState === 'subscription_required' && !isPaidPro && !isAdmin && (
+            <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-100 flex items-center gap-2">
+              <Lock className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>
+                {pickText(lang, {
+                  en: 'Your 5-minute free trial has ended. All studio tools are strictly locked until you activate a Pro subscription.',
+                  hi: 'आपका 5 मिनट का फ्री ट्रायल समाप्त हो गया है। प्रो सब्सक्रिप्शन लेने तक सभी टूल्स सख्ती से लॉक रहेंगे।',
+                  bn: 'আপনার ৫ মিনিটের ফ্রি ট্রায়াল শেষ হয়ে গেছে। সাবস্ক্রিপশন না নেওয়া পর্যন্ত কোনো টুল ব্যবহার করা যাবে না।',
+                })}
+              </span>
+            </div>
+          )}
+
+          {upgradeReason && !isPaidPro && (
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
               <span>{upgradeReason}</span>
@@ -494,7 +547,7 @@ export const PricingModal: React.FC = () => {
           )}
 
           {/* Active Pro Status Card */}
-          {isPro && (
+          {isPaidPro && (
             <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500/15 via-slate-950 to-amber-500/10 border border-emerald-500/40 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
@@ -678,7 +731,7 @@ export const PricingModal: React.FC = () => {
           </div>
 
           {/* Step 2: Receipt Details & Preferred Payment Mode */}
-          {!isPro && selectedPlan && (
+          {!isPaidPro && selectedPlan && (
             <div className="space-y-4">
               {/* Preferred Payment Mode Selector */}
               <div className="space-y-2">
@@ -885,28 +938,28 @@ export const PricingModal: React.FC = () => {
             </div>
           )}
 
-          {/* What's Included in Free vs Pro */}
+          {/* What's Included in Trial vs Pro */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
               <div className="font-bold text-slate-300">
                 {pickText(lang, {
-                  en: 'Free Design Mode (₹0 Forever)',
-                  hi: 'फ्री डिज़ाइन मोड (हमेशा ₹0)',
-                  bn: 'ফ্রি ডিজাইন মোড (চিরকাল ₹০)',
+                  en: '5-Min Trial Access (On Login)',
+                  hi: '5 मिनट का ट्रायल एक्सेस (लॉगिन पर)',
+                  bn: '৫ মিনিটের ট্রায়াল (লগইন করার পর)',
                 })}
               </div>
               <ul className="space-y-1.5 text-[11px] text-slate-400">
                 <li className="flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Banner, Logo, Ad & QR Studio</span>
+                  <span>Full Access to All Studio Tools (5 Min)</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>English, हिन्दी & বাংলা Editor</span>
+                  <span>Banner, PDF, Photo, Audio & Shop Office</span>
                 </li>
                 <li className="flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Standard 1x PNG/JPG & Vector SVG</span>
+                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Hard Locks Automatically After 5 Minutes</span>
                 </li>
               </ul>
             </div>
@@ -1048,7 +1101,7 @@ export const PricingModal: React.FC = () => {
                   <>
                     <CreditCard className="w-4 h-4 shrink-0" />
                     <span>
-                      {isPro
+                      {isPaidPro
                         ? pickText(lang, {
                             en: `Extend ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,
                             hi: `आगे बढ़ाएँ ₹${selectedPlan.priceInr} (${preferredMethod.toUpperCase()})`,

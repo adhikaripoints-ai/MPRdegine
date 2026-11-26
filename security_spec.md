@@ -11,6 +11,7 @@
 8. **Size & Format Bounds:** Every document ID and plan ID matches `^[a-zA-Z0-9_\\-]+$` and `<= 128` chars; every string and numeric field enforces explicit bounds.
 9. **Admin-Only Custom Plans & Plan Display Mode:** `/custom_plans/{planId}` and `/site_settings/{settingId}` store zero PII. Public reads (`get` / `list` on `/custom_plans`, `get` on `/site_settings`) allow storefront pricing & server-side checkout verification, while ALL `create`, `update`, and `delete` operations are strictly restricted to `isAdmin()` with strict field validation (`priceInr` in `1..100000`, `durationDays` in `1..3650`, `mode` in `['hybrid', 'custom_only', 'default_only']`).
 10. **PII-Isolated Studio Feedback (`/feedback_entries/{feedbackId}`):** Only verified, non-banned users (`isEmailVerified()` and active account if profile exists) may create feedback bound to `request.auth.uid`, `request.auth.token.email`, `status == 'new'`, `adminReply == ''`, `tags.size() <= 4`, and `createdAt == request.time`. Reads (`get` and `list`) are strictly restricted to the feedback author (`userId == request.auth.uid`) or `isAdmin()` (`isBootstrappedAdmin()` for `list`). Only `isAdmin()` can transition `status` (`new` -> `reviewing`/`planned`/`shipped`) or write `adminReply`.
+11. **Tamper-Proof 5-Minute Trial Ledger (`/trial_sessions/{userId}`):** Only an active, email-verified user matching `userId` may create `/trial_sessions/{userId}` ONCE, strictly enforcing `durationSeconds == 300`, `startedAt == request.time`, `updatedAt == request.time`, and `email == request.auth.token.email`. Users CANNOT `update` or `delete` their own `/trial_sessions/{userId}` document (only `isAdmin()` can update or delete it to reset a user's trial). Single-doc `get` is limited to owner or `isAdmin()`; `list` is limited strictly to `isBootstrappedAdmin()`.
 
 ## 2. The "Dirty Dozen+" Payloads (Expected: PERMISSION_DENIED)
 1. **Unauthenticated read/write** to `/users/u1` (`request.auth == null`).
@@ -29,3 +30,6 @@
 14. **Invalid Custom Plan Bounds:** Admin or attacker attempts to create `/custom_plans/bad` with `priceInr: 0` or `durationDays: -5`.
 15. **Cross-user Feedback Snooping:** User A tries to `get` or `list` `/feedback_entries` belonging to User B.
 16. **Feedback Status / Reply Spoofing:** Regular verified user creates `/feedback_entries/fb1` with `status: 'shipped'` or `adminReply: 'Approved'` or tries to inject >4 or arbitrary `tags`.
+17. **Trial Duration / Timestamp Forgery:** Regular user creates `/trial_sessions/u1` with `durationSeconds: 999999` or a future `startedAt`.
+18. **User Self-Resetting Trial:** Regular user tries to `update` or `delete` `/trial_sessions/u1` after 5 minutes expire.
+19. **Cross-user Trial Snooping:** Regular user tries to `get` `/trial_sessions/u2` or `list` `/trial_sessions`.
