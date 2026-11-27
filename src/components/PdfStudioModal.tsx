@@ -79,11 +79,11 @@ export const PdfStudioModal: React.FC<PdfStudioModalProps> = ({
   // ---------------- TAB 1: CREATE PDF ----------------
   const [createSource, setCreateSource] = useState<'canvas' | 'images' | 'text'>('canvas');
   const [pagePreset, setPagePreset] = useState<PdfPagePreset>('match');
-  const [createTitle, setCreateTitle] = useState(currentProject.title || 'Bharat-Design-Document');
+  const [createTitle, setCreateTitle] = useState(currentProject.title || 'MPR-Studio-Document');
   const [queuedImages, setQueuedImages] = useState<QueuedImageItem[]>([]);
   const [docHeading, setDocHeading] = useState('');
   const [docBody, setDocBody] = useState('');
-  const [docFooter, setDocFooter] = useState('Created with Bharat Design PDF Studio');
+  const [docFooter, setDocFooter] = useState('Created with MPR PDF Studio');
 
   // ---------------- TAB 2: EDIT PDF ----------------
   const [editFileName, setEditFileName] = useState('');
@@ -239,7 +239,7 @@ export const PdfStudioModal: React.FC<PdfStudioModalProps> = ({
         pdfBytes = await createPdfFromImages(
           [{ bytes: pngBytes, mimeType: 'image/png' }],
           pagePreset,
-          createTitle || 'Bharat Design'
+          createTitle || 'MPR Studio'
         );
       } else if (createSource === 'images') {
         if (queuedImages.length === 0) {
@@ -710,9 +710,9 @@ export const PdfStudioModal: React.FC<PdfStudioModalProps> = ({
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-white leading-snug">
                 {pickText(lang, {
-                  en: 'Bharat PDF Studio — Create, Edit, Merge & Sign',
-                  hi: 'भारत PDF स्टूडियो — बनाएँ, संपादित करें, मर्ज व हस्ताक्षर करें',
-                  bn: 'ভারত PDF স্টুডিও — তৈরি, এডিট, মার্জ ও স্বাক্ষর',
+                  en: 'MPR PDF Studio — Create, Edit, Merge & Sign',
+                  hi: 'एमपीआर PDF स्टूडियो — बनाएँ, संपादित करें, मर्ज व हस्ताक्षर करें',
+                  bn: 'এম্পিয়ার PDF স্টুডিও — তৈরি, এডিট, মার্জ ও স্বাক্ষর',
                 })}
               </h2>
               <p className="text-xs text-slate-400 leading-relaxed">

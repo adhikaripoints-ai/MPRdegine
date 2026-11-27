@@ -121,11 +121,11 @@ const PAGE_DIMENSIONS: Record<Exclude<PdfPagePreset, 'match'>, [number, number]>
 export async function createPdfFromImages(
   images: Array<{ bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' }>,
   preset: PdfPagePreset,
-  title = 'Bharat Design PDF'
+  title = 'MPR Studio PDF'
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(title);
-  pdfDoc.setCreator('Bharat Design PDF Studio');
+  pdfDoc.setCreator('MPR PDF Studio');
 
   for (const item of images) {
     const embedded =
@@ -175,8 +175,8 @@ export async function createTextDocumentPdf(opts: {
   preset: Exclude<PdfPagePreset, 'match'>;
 }): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  pdfDoc.setTitle(opts.title || 'Bharat Document');
-  pdfDoc.setCreator('Bharat Design PDF Studio');
+  pdfDoc.setTitle(opts.title || 'MPR Document');
+  pdfDoc.setCreator('MPR PDF Studio');
 
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const bodyFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -438,8 +438,8 @@ export async function mergeDocumentsToPdf(
   }>
 ): Promise<Uint8Array> {
   const merged = await PDFDocument.create();
-  merged.setTitle('Bharat Design Merged PDF');
-  merged.setCreator('Bharat Design PDF Studio');
+  merged.setTitle('MPR Studio Merged PDF');
+  merged.setCreator('MPR PDF Studio');
 
   for (const item of items) {
     if (item.kind === 'pdf') {

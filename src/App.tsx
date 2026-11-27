@@ -46,6 +46,11 @@ import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
 import { useAuth } from './contexts/AuthContext';
 import {
+  containsXssOrInjection,
+  reportSecurityAlert,
+  sanitizeUploadedSvg,
+} from './utils/securityShield';
+import {
   X,
   Sparkles,
   Building2,
@@ -73,7 +78,7 @@ function buildStarterProject(): DesignProject {
   const initialTemplate = CURATED_TEMPLATES[0];
   return {
     id: 'proj-1',
-    title: 'Bharat-Design-Banner',
+    title: 'MPR-Studio-Banner',
     width: initialTemplate.width,
     height: initialTemplate.height,
     mode: 'banner',
@@ -129,6 +134,7 @@ export default function App() {
   const [isPdfStudioOpen, setIsPdfStudioOpen] = useState(false);
   const [isPhotoStudioOpen, setIsPhotoStudioOpen] = useState(false);
   const [isAudioStudioOpen, setIsAudioStudioOpen] = useState(false);
+  const [audioStudioInitialMode, setAudioStudioInitialMode] = useState<'editor' | 'tts'>('editor');
   const [isBusinessSuiteOpen, setIsBusinessSuiteOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
@@ -140,6 +146,23 @@ export default function App() {
 
   // Mobile active drawer state
   const [mobileTab, setMobileTab] = useState<MobileTab>('canvas');
+
+  // Inspect incoming URL query/hash for XSS or prototype injection probes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawUrl = `${window.location.search}${window.location.hash}`;
+    if (rawUrl && containsXssOrInjection(decodeURIComponent(rawUrl))) {
+      window.history.replaceState(null, '', window.location.pathname);
+      void reportSecurityAlert({
+        category: 'xss_injection',
+        severity: 'critical',
+        source: 'client_shield',
+        title: 'Malicious URL Script Injection Blocked',
+        detail: 'Suspicious script/XSS probe in URL query or hash was stripped immediately.',
+        blocked: true,
+      });
+    }
+  }, []);
 
   // Strict hard access gate: auto-close all tool modals immediately if trial expires or user signs out
   useEffect(() => {
@@ -519,20 +542,66 @@ export default function App() {
     }));
   };
 
-  // Upload Local Image
+  // Upload Local Image (strictly validated & SVG-sanitized)
   const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    const allowedTypes = new Set([
+      'image/png',
+      'image/jpeg',
+      'image/jpg',
+      'image/webp',
+      'image/gif',
+      'image/svg+xml',
+    ]);
+
+    if (!allowedTypes.has(file.type) || file.size > 15 * 1024 * 1024) {
+      if (!allowedTypes.has(file.type)) {
+        void reportSecurityAlert({
+          category: 'tamper_attempt',
+          severity: 'medium',
+          source: 'client_shield',
+          title: 'Unsupported File Upload Blocked',
+          detail: `Blocked non-image file upload type "${file.type || 'unknown'}" (${file.name.slice(0, 60)}).`,
+          blocked: true,
+        });
+      }
+      return;
+    }
+
+    if (file.type === 'image/svg+xml') {
+      const textReader = new FileReader();
+      textReader.onload = (ev) => {
+        const rawSvg = typeof ev.target?.result === 'string' ? ev.target.result : '';
+        if (!rawSvg) return;
+        const { safeSvg, hadThreat } = sanitizeUploadedSvg(rawSvg);
+        if (hadThreat) {
+          void reportSecurityAlert({
+            category: 'xss_injection',
+            severity: 'high',
+            source: 'client_shield',
+            title: 'Malicious Script Stripped From Uploaded SVG',
+            detail: `Neutralized embedded script/event payload inside SVG "${file.name.slice(0, 60)}".`,
+            blocked: true,
+          });
+        }
+        const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(safeSvg)}`;
+        handleAddAsImageLayer(encoded);
+      };
+      textReader.readAsText(file);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
-      if (dataUrl) {
+      if (dataUrl && dataUrl.startsWith('data:image/')) {
         handleAddAsImageLayer(dataUrl);
       }
     };
     reader.readAsDataURL(file);
-    e.target.value = '';
   };
 
   // Apply Curated Template
@@ -776,7 +845,12 @@ export default function App() {
         onOpenFeedback={() => guardToolAccess(() => setIsFeedbackOpen(true))}
         onOpenPdfStudio={() => guardToolAccess(() => setIsPdfStudioOpen(true))}
         onOpenPhotoStudio={() => guardToolAccess(() => setIsPhotoStudioOpen(true))}
-        onOpenAudioStudio={() => guardToolAccess(() => setIsAudioStudioOpen(true))}
+        onOpenAudioStudio={() =>
+          guardToolAccess(() => {
+            setAudioStudioInitialMode('editor');
+            setIsAudioStudioOpen(true);
+          })
+        }
         onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
         onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
         onOpenAiCopy={() => guardToolAccess(() => setIsAiCopyOpen(true))}
@@ -914,7 +988,7 @@ export default function App() {
               >
                 <Sparkles className="w-4 h-4 text-amber-400 mb-1" />
                 <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.aiPhotoGen)}</div>
-                <div className="text-[10px] text-slate-500">Bharat AI Engine</div>
+                <div className="text-[10px] text-slate-500">MPR AI Engine</div>
               </button>
 
               <button
@@ -1041,9 +1115,9 @@ export default function App() {
                 <FileText className="w-4 h-4 text-rose-400 mb-1" />
                 <div className="font-bold text-white">
                   {pickText(lang, {
-                    en: 'Bharat PDF Studio',
-                    hi: 'भारत PDF स्टूडियो',
-                    bn: 'ভারত PDF স্টুডিও',
+                    en: 'MPR PDF Studio',
+                    hi: 'एमपीआर PDF स्टूडियो',
+                    bn: 'এম্পিয়ার PDF স্টুডিও',
                   })}
                 </div>
                 <div className="text-[10px] text-rose-300">
@@ -1061,9 +1135,9 @@ export default function App() {
                 <SlidersHorizontal className="w-4 h-4 text-sky-400 mb-1" />
                 <div className="font-bold text-white">
                   {pickText(lang, {
-                    en: 'Bharat Photo Studio Editor',
-                    hi: 'भारत फ़ोटो स्टूडियो एडिटर',
-                    bn: 'ভারত ফটো স্টুডিও এডিটর',
+                    en: 'MPR Photo Studio Editor',
+                    hi: 'एमपीआर फ़ोटो स्टूडियो एडिटर',
+                    bn: 'এম্পিয়ার ফটো স্টুডিও এডিটর',
                   })}
                 </div>
                 <div className="text-[10px] text-sky-300">
@@ -1074,20 +1148,42 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setAudioStudioInitialMode('editor');
                   setIsAudioStudioOpen(true);
                 }}
-                className="p-3 bg-slate-950 border border-emerald-500/40 rounded-xl text-left hover:border-emerald-400 transition-colors col-span-2"
+                className="p-3 bg-slate-950 border border-emerald-500/40 rounded-xl text-left hover:border-emerald-400 transition-colors"
               >
                 <AudioLines className="w-4 h-4 text-emerald-400 mb-1" />
                 <div className="font-bold text-white">
                   {pickText(lang, {
-                    en: 'Bharat Audio Studio',
-                    hi: 'भारत ऑडियो स्टूडियो',
-                    bn: 'ভারত অডিও স্টুডিও',
+                    en: 'MPR Audio Studio',
+                    hi: 'एमपीआर ऑडियो स्टूडियो',
+                    bn: 'এম্পিয়ার অডিও স্টুডিও',
                   })}
                 </div>
                 <div className="text-[10px] text-emerald-300">
-                  Voice Recording · Noise Removal · Trim & EQ · Clean WAV
+                  Record · Noise Clean · Trim
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
+                  setAudioStudioInitialMode('tts');
+                  setIsAudioStudioOpen(true);
+                }}
+                className="p-3 bg-slate-950 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-amber-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Text to Audio (AI)',
+                    hi: 'टेक्स्ट टू ऑडियो (AI)',
+                    bn: 'টেক্সট টু অডিও (AI)',
+                  })}
+                </div>
+                <div className="text-[10px] text-amber-300">
+                  BN · HI · EN Voice WAV
                 </div>
               </button>
 
@@ -1212,7 +1308,18 @@ export default function App() {
         onOpenFeedback={() => guardToolAccess(() => setIsFeedbackOpen(true))}
         onOpenPdfStudio={() => guardToolAccess(() => setIsPdfStudioOpen(true))}
         onOpenPhotoStudio={() => guardToolAccess(() => setIsPhotoStudioOpen(true))}
-        onOpenAudioStudio={() => guardToolAccess(() => setIsAudioStudioOpen(true))}
+        onOpenAudioStudio={() =>
+          guardToolAccess(() => {
+            setAudioStudioInitialMode('editor');
+            setIsAudioStudioOpen(true);
+          })
+        }
+        onOpenTextToAudio={() =>
+          guardToolAccess(() => {
+            setAudioStudioInitialMode('tts');
+            setIsAudioStudioOpen(true);
+          })
+        }
         onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
         onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
         onOpenQrCode={() => guardToolAccess(() => setIsQrCodeOpen(true))}
@@ -1344,10 +1451,11 @@ export default function App() {
         onApplyAsBackground={handleApplyAsBackground}
       />
 
-      {/* Bharat Audio Studio (Voice Recording, Noise Removal & Audio Editing) */}
+      {/* Bharat Audio Studio (Voice Recording, Noise Removal, Text-to-Audio & Audio Editing) */}
       <AudioStudioModal
         isOpen={isAudioStudioOpen}
         onClose={() => setIsAudioStudioOpen(false)}
+        initialMode={audioStudioInitialMode}
       />
 
       {/* Bharat Business & Shop Office Suite */}

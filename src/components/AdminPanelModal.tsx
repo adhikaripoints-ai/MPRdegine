@@ -24,6 +24,9 @@ import {
   MessageSquareHeart,
   Star,
   Send,
+  ShieldCheck,
+  RefreshCw,
+  Unlock,
 } from 'lucide-react';
 import {
   collection,
@@ -36,7 +39,17 @@ import {
   setDoc,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db, OperationType, handleFirestoreError } from '../firebase';
+import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  db,
+  OperationType,
+  handleFirestoreError,
+} from '../firebase';
+import {
+  SecurityAlertDoc,
+  SecurityAlertStatus,
+  ServerSecurityEvent,
+} from '../types/security';
 import {
   useAuth,
   UserProfileDoc,
@@ -139,7 +152,7 @@ export const AdminPanelModal: React.FC = () => {
   const { plans, planMode } = useSubscription();
 
   const [activeTab, setActiveTab] = useState<
-    'wallet' | 'users' | 'subscriptions' | 'custom_plans' | 'feedback'
+    'wallet' | 'users' | 'subscriptions' | 'custom_plans' | 'feedback' | 'security'
   >('wallet');
   const [usersList, setUsersList] = useState<UserProfileDoc[]>([]);
   const [subsList, setSubsList] = useState<SubscriptionHistoryDoc[]>([]);
@@ -147,6 +160,16 @@ export const AdminPanelModal: React.FC = () => {
   const [trialSessionsMap, setTrialSessionsMap] = useState<Record<string, TrialSessionDoc>>({});
   const [allCustomPlans, setAllCustomPlans] = useState<CustomPlanRecord[]>([]);
   const [feedbackList, setFeedbackList] = useState<FeedbackEntryDoc[]>([]);
+  const [securityAlertsList, setSecurityAlertsList] = useState<SecurityAlertDoc[]>([]);
+  const [serverSecurityEvents, setServerSecurityEvents] = useState<ServerSecurityEvent[]>([]);
+  const [blockedIpsList, setBlockedIpsList] = useState<
+    Array<{ ipKey: string; ipMasked: string; strikes: number; blockedUntilMs: number }>
+  >([]);
+  const [securityFilter, setSecurityFilter] = useState<
+    'all' | 'open' | 'critical' | 'resolved' | 'server_waf'
+  >('all');
+  const [securitySearch, setSecuritySearch] = useState('');
+  const [loadingServerSecurity, setLoadingServerSecurity] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | FeedbackStatus>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -159,6 +182,26 @@ export const AdminPanelModal: React.FC = () => {
   const [planForm, setPlanForm] = useState<PlanFormState>(EMPTY_PLAN_FORM);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const fetchServerSecurityFeed = React.useCallback(async () => {
+    if (!firebaseUser || !isAdmin) return;
+    setLoadingServerSecurity(true);
+    try {
+      const token = await firebaseUser.getIdToken();
+      const res = await fetch('/api/security/events', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setServerSecurityEvents(Array.isArray(data?.events) ? data.events : []);
+        setBlockedIpsList(Array.isArray(data?.blockedIps) ? data.blockedIps : []);
+      }
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingServerSecurity(false);
+    }
+  }, [firebaseUser, isAdmin]);
 
   useEffect(() => {
     if (!isAdminPanelOpen || !isAdmin) return;
@@ -218,6 +261,19 @@ export const AdminPanelModal: React.FC = () => {
       (error) => handleFirestoreError(error, OperationType.LIST, 'trial_sessions')
     );
 
+    const isBootstrapped = firebaseUser?.email === BOOTSTRAPPED_ADMIN_EMAIL;
+    const unsubSecurityAlerts = isBootstrapped
+      ? onSnapshot(
+          query(collection(db, 'security_alerts'), orderBy('createdAt', 'desc')),
+          (snap) => {
+            setSecurityAlertsList(snap.docs.map((d) => d.data() as SecurityAlertDoc));
+          },
+          (error) => handleFirestoreError(error, OperationType.LIST, 'security_alerts')
+        )
+      : () => {};
+
+    void fetchServerSecurityFeed();
+
     return () => {
       unsubUsers();
       unsubSubs();
@@ -225,8 +281,9 @@ export const AdminPanelModal: React.FC = () => {
       unsubCustomPlans();
       unsubFeedback();
       unsubTrials();
+      unsubSecurityAlerts();
     };
-  }, [isAdminPanelOpen, isAdmin]);
+  }, [isAdminPanelOpen, isAdmin, firebaseUser, fetchServerSecurityFeed]);
 
   const grantablePlans = useMemo(() => {
     const customMapped = allCustomPlans
@@ -269,6 +326,20 @@ export const AdminPanelModal: React.FC = () => {
       return u.status === statusFilter;
     });
   }, [usersList, searchTerm, statusFilter]);
+
+  const securityStats = useMemo(() => {
+    const openFirestore = securityAlertsList.filter((a) => a.status === 'open').length;
+    const openServer = serverSecurityEvents.filter((e) => e.status === 'open').length;
+    const criticalCount =
+      securityAlertsList.filter((a) => a.severity === 'critical' && a.status !== 'resolved').length +
+      serverSecurityEvents.filter((e) => e.severity === 'critical' && e.status !== 'resolved').length;
+    return {
+      openCount: openFirestore + openServer,
+      criticalCount,
+      serverBlockedCount: serverSecurityEvents.filter((e) => e.blocked).length,
+      quarantinedIps: blockedIpsList.length,
+    };
+  }, [securityAlertsList, serverSecurityEvents, blockedIpsList]);
 
   if (!isAdminPanelOpen || !isAdmin) return null;
 
@@ -627,6 +698,69 @@ export const AdminPanelModal: React.FC = () => {
     }
   };
 
+  const handleUpdateSecurityAlertStatus = async (
+    alert: SecurityAlertDoc,
+    status: SecurityAlertStatus,
+    adminNote = ''
+  ) => {
+    setBusyId(alert.alertId);
+    try {
+      await updateDoc(doc(db, 'security_alerts', alert.alertId), {
+        status,
+        adminNote: (adminNote || alert.adminNote || '').slice(0, 300),
+        updatedAt: serverTimestamp(),
+      });
+      notify(`Alert "${alert.title}" marked ${status.toUpperCase()}.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `security_alerts/${alert.alertId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteSecurityAlert = async (alertId: string) => {
+    setBusyId(alertId);
+    try {
+      await deleteDoc(doc(db, 'security_alerts', alertId));
+      notify('Security alert deleted.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `security_alerts/${alertId}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleServerSecurityAction = async (
+    action: 'acknowledge' | 'resolve' | 'delete' | 'clear_resolved' | 'unblock_ip',
+    targetId?: string
+  ) => {
+    if (!firebaseUser) return;
+    setBusyId(targetId || action);
+    try {
+      const token = await firebaseUser.getIdToken();
+      const res = await fetch('/api/security/events/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action, targetId }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        setServerSecurityEvents(Array.isArray(data.events) ? data.events : []);
+        setBlockedIpsList(Array.isArray(data.blockedIps) ? data.blockedIps : []);
+        notify(data.message || 'Server security updated.');
+      } else {
+        notify(data?.error || 'Could not update server security event.');
+      }
+    } catch {
+      notify('Failed to reach server security endpoint.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md animate-in fade-in duration-150">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
@@ -640,9 +774,9 @@ export const AdminPanelModal: React.FC = () => {
               <h2 className="text-base font-extrabold text-white flex items-center gap-2 flex-wrap">
                 <span>
                   {pickText(lang, {
-                    en: 'Bharat Design Admin Command Center',
-                    hi: 'भारत डिज़ाइन एडमिन कंट्रोल पैनल',
-                    bn: 'ভারত ডিজাইন অ্যাডমিন কন্ট্রোল প্যানেল',
+                    en: 'MPR Studio Admin Command Center',
+                    hi: 'एमपीआर स्टूडियो एडमिन कंट्रोल पैनल',
+                    bn: 'এম্পিয়ার স্টুডিও অ্যাডমিন কন্ট্রোল প্যানেল',
                   })}
                 </span>
                 <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded">
@@ -788,6 +922,27 @@ export const AdminPanelModal: React.FC = () => {
           >
             <MessageSquareHeart className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span className="truncate">Feedback ({feedbackList.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('security');
+              void fetchServerSecurityFeed();
+            }}
+            className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold rounded-xl sm:rounded-none sm:border-b-2 transition-colors whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer ${
+              activeTab === 'security'
+                ? 'bg-rose-500/15 sm:bg-transparent text-rose-300 border border-rose-500/40 sm:border-0 sm:border-b-2 sm:border-rose-400'
+                : 'text-rose-200/90 hover:text-white border border-rose-500/30 sm:border-0 sm:border-b-2 sm:border-transparent'
+            }`}
+          >
+            <ShieldAlert
+              className={`w-3.5 h-3.5 text-rose-400 shrink-0 ${
+                securityStats.openCount > 0 ? 'animate-pulse' : ''
+              }`}
+            />
+            <span className="truncate">
+              Security Shield ({securityStats.openCount})
+            </span>
           </button>
         </div>
 
@@ -1798,6 +1953,455 @@ export const AdminPanelModal: React.FC = () => {
                     })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* TAB 6: ANTI-HACKING SECURITY SHIELD & INTRUSION ALERTS */}
+          {activeTab === 'security' && (
+            <div className="space-y-4">
+              {/* Top Threat Summary Banner */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30">
+                  <div className="text-[10px] font-bold uppercase text-rose-300">
+                    Open Alerts
+                  </div>
+                  <div className="text-xl font-black text-white mt-0.5 tabular-nums">
+                    {securityStats.openCount}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+                  <div className="text-[10px] font-bold uppercase text-amber-300">
+                    Critical Threats
+                  </div>
+                  <div className="text-xl font-black text-white mt-0.5 tabular-nums">
+                    {securityStats.criticalCount}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] font-bold uppercase text-sky-300">
+                    Server Blocks
+                  </div>
+                  <div className="text-xl font-black text-white mt-0.5 tabular-nums">
+                    {securityStats.serverBlockedCount}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] font-bold uppercase text-emerald-300">
+                    Quarantined IPs
+                  </div>
+                  <div className="text-xl font-black text-white mt-0.5 tabular-nums">
+                    {securityStats.quarantinedIps}
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Protection Status & Controls */}
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-slate-950 to-rose-500/10 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <div className="font-bold text-white">
+                      {pickText(lang, {
+                        en: 'Strict Multi-Layer Anti-Hack Shield Active',
+                        hi: 'स्ट्रिक्ट मल्टी-लेयर एंटी-हैक शील्ड सक्रिय है',
+                        bn: 'স্ট্রিক্ট মাল্টি-লেয়ার অ্যান্টি-হ্যাক শিল্ড চালু আছে',
+                      })}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Firestore Zero-Trust Rules + API Payload Guard + Payment HMAC Check + PIN Brute-Force Lockout + SVG Script Sanitizer
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={loadingServerSecurity}
+                    onClick={() => void fetchServerSecurityFeed()}
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingServerSecurity ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleServerSecurityAction('clear_resolved')}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                  >
+                    Clear Resolved
+                  </button>
+                </div>
+              </div>
+
+              {/* Quarantined IPs */}
+              {blockedIpsList.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-500/40 space-y-2">
+                  <div className="text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                    <Ban className="w-4 h-4" />
+                    <span>Temporarily Quarantined IP Addresses ({blockedIpsList.length})</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {blockedIpsList.map((entry) => (
+                      <div
+                        key={entry.ipKey}
+                        className="px-3 py-1.5 rounded-xl bg-slate-950 border border-rose-500/30 flex items-center gap-2 text-xs"
+                      >
+                        <span className="font-mono text-white">{entry.ipMasked}</span>
+                        <span className="text-[10px] text-rose-300">
+                          {entry.strikes} strikes
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === entry.ipKey}
+                          onClick={() => void handleServerSecurityAction('unblock_ip', entry.ipKey)}
+                          className="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Unlock className="w-3 h-3" />
+                          <span>Unblock</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Search & Filter */}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={securitySearch}
+                    onChange={(e) => setSecuritySearch(e.target.value)}
+                    placeholder="Search alert by user email, UID, path, or threat details..."
+                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'open', label: 'Open' },
+                      { id: 'critical', label: 'Critical' },
+                      { id: 'server_waf', label: 'Server Shield' },
+                      { id: 'resolved', label: 'Resolved' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSecurityFilter(f.id)}
+                      className={`px-3 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap cursor-pointer ${
+                        securityFilter === f.id
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Combined Alerts Feed */}
+              {(() => {
+                const q = securitySearch.trim().toLowerCase();
+                const filteredFsAlerts =
+                  securityFilter === 'server_waf'
+                    ? []
+                    : securityAlertsList.filter((a) => {
+                        const matchQuery =
+                          !q ||
+                          a.title.toLowerCase().includes(q) ||
+                          a.detail.toLowerCase().includes(q) ||
+                          a.actorEmail.toLowerCase().includes(q) ||
+                          a.actorUid.toLowerCase().includes(q);
+                        if (!matchQuery) return false;
+                        if (securityFilter === 'open') return a.status === 'open';
+                        if (securityFilter === 'critical') return a.severity === 'critical';
+                        if (securityFilter === 'resolved') return a.status === 'resolved';
+                        return true;
+                      });
+
+                const filteredSrvEvents = serverSecurityEvents.filter((ev) => {
+                  const matchQuery =
+                    !q ||
+                    ev.title.toLowerCase().includes(q) ||
+                    ev.detail.toLowerCase().includes(q) ||
+                    ev.actorEmail.toLowerCase().includes(q) ||
+                    ev.ipMasked.toLowerCase().includes(q) ||
+                    ev.path.toLowerCase().includes(q);
+                  if (!matchQuery) return false;
+                  if (securityFilter === 'open') return ev.status === 'open';
+                  if (securityFilter === 'critical') return ev.severity === 'critical';
+                  if (securityFilter === 'resolved') return ev.status === 'resolved';
+                  return true;
+                });
+
+                if (filteredFsAlerts.length === 0 && filteredSrvEvents.length === 0) {
+                  return (
+                    <div className="p-8 text-center rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+                      <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
+                      <div className="text-xs font-bold text-white">
+                        {pickText(lang, {
+                          en: 'No security threats match this filter',
+                          hi: 'इस फ़िल्टर में कोई सुरक्षा खतरा नहीं मिला',
+                          bn: 'এই ফিল্টারে কোনো হ্যাকিং বা সন্দেহজনক কার্যকলাপ পাওয়া যায়নি',
+                        })}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Any unauthorized database access, payment tampering, PIN brute-force, or script injection attempt will appear here immediately.
+                      </div>
+                    </div>
+                  );
+                }
+
+                const severityBadge = (sev: string) =>
+                  sev === 'critical'
+                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                    : sev === 'high'
+                    ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                    : sev === 'medium'
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    : 'bg-slate-800 text-slate-300 border border-slate-700';
+
+                return (
+                  <div className="space-y-3">
+                    {filteredFsAlerts.map((alert) => {
+                      const matchedUser = usersList.find((u) => u.uid === alert.actorUid);
+                      const canModerateActor =
+                        matchedUser &&
+                        matchedUser.uid !== firebaseUser?.uid &&
+                        matchedUser.status === 'active';
+                      const tsMs = toTimestampMillis(alert.createdAt);
+
+                      return (
+                        <div
+                          key={alert.alertId}
+                          className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5 text-xs"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`text-[10px] font-black px-2 py-0.5 rounded uppercase ${severityBadge(
+                                  alert.severity
+                                )}`}
+                              >
+                                {alert.severity}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 uppercase">
+                                {alert.category.replace('_', ' ')}
+                              </span>
+                              <span className="text-[10px] font-mono text-sky-300">
+                                {alert.source}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                                  alert.status === 'open'
+                                    ? 'bg-rose-500/20 text-rose-300'
+                                    : alert.status === 'resolved'
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-amber-500/20 text-amber-300'
+                                }`}
+                              >
+                                {alert.status}
+                              </span>
+                            </div>
+                            {tsMs > 0 && (
+                              <span className="text-[10px] text-slate-500 tabular-nums">
+                                {new Date(tsMs).toLocaleString()}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="font-bold text-white text-sm">{alert.title}</div>
+                          {alert.detail && (
+                            <div className="text-[11px] text-slate-300 bg-slate-900/70 p-2.5 rounded-xl border border-slate-800/80">
+                              {alert.detail}
+                            </div>
+                          )}
+
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                            <div className="text-[11px] font-mono text-slate-400">
+                              Actor: <span className="text-rose-300">{alert.actorEmail}</span> · UID:{' '}
+                              <span>{alert.actorUid}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {alert.status === 'open' && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === alert.alertId}
+                                  onClick={() =>
+                                    void handleUpdateSecurityAlertStatus(alert, 'acknowledged')
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] font-bold cursor-pointer"
+                                >
+                                  Acknowledge
+                                </button>
+                              )}
+                              {alert.status !== 'resolved' && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === alert.alertId}
+                                  onClick={() =>
+                                    void handleUpdateSecurityAlertStatus(alert, 'resolved')
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-bold cursor-pointer"
+                                >
+                                  Resolve
+                                </button>
+                              )}
+                              {canModerateActor && matchedUser && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busyId === matchedUser.uid}
+                                    onClick={async () => {
+                                      await handleModerateUser(
+                                        matchedUser,
+                                        'blocked',
+                                        `Auto-blocked from security alert: ${alert.title}`
+                                      );
+                                      await handleUpdateSecurityAlertStatus(
+                                        alert,
+                                        'blocked',
+                                        'User account blocked by Admin'
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <ShieldOff className="w-3 h-3" />
+                                    <span>Block User</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busyId === matchedUser.uid}
+                                    onClick={async () => {
+                                      await handleModerateUser(
+                                        matchedUser,
+                                        'banned',
+                                        `Permanently banned from security alert: ${alert.title}`
+                                      );
+                                      await handleUpdateSecurityAlertStatus(
+                                        alert,
+                                        'blocked',
+                                        'User account banned by Admin'
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Ban className="w-3 h-3" />
+                                    <span>Ban User</span>
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                disabled={busyId === alert.alertId}
+                                onClick={() => void handleDeleteSecurityAlert(alert.alertId)}
+                                className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/30 cursor-pointer"
+                                title="Delete Alert"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {filteredSrvEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5 text-xs"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded uppercase ${severityBadge(
+                                ev.severity
+                              )}`}
+                            >
+                              {ev.severity}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 uppercase">
+                              SERVER SHIELD
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 uppercase">
+                              {ev.category.replace('_', ' ')}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                                ev.status === 'open'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : ev.status === 'resolved'
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-amber-500/20 text-amber-300'
+                              }`}
+                            >
+                              {ev.status}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-500 tabular-nums">
+                            {new Date(ev.createdAtMs).toLocaleString()}
+                          </span>
+                        </div>
+
+                        <div className="font-bold text-white text-sm">{ev.title}</div>
+                        {ev.detail && (
+                          <div className="text-[11px] text-slate-300 bg-slate-900/70 p-2.5 rounded-xl border border-slate-800/80">
+                            {ev.detail}
+                          </div>
+                        )}
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                          <div className="text-[11px] font-mono text-slate-400 flex flex-wrap gap-x-3 gap-y-0.5">
+                            <span>IP: {ev.ipMasked}</span>
+                            <span>
+                              Route: {ev.method} {ev.path}
+                            </span>
+                            {ev.actorEmail && (
+                              <span className="text-rose-300">Actor: {ev.actorEmail}</span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {ev.status === 'open' && (
+                              <button
+                                type="button"
+                                disabled={busyId === ev.id}
+                                onClick={() => void handleServerSecurityAction('acknowledge', ev.id)}
+                                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] font-bold cursor-pointer"
+                              >
+                                Acknowledge
+                              </button>
+                            )}
+                            {ev.status !== 'resolved' && (
+                              <button
+                                type="button"
+                                disabled={busyId === ev.id}
+                                onClick={() => void handleServerSecurityAction('resolve', ev.id)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-bold cursor-pointer"
+                              >
+                                Resolve
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyId === ev.id}
+                              onClick={() => void handleServerSecurityAction('delete', ev.id)}
+                              className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/30 cursor-pointer"
+                              title="Delete Event"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

@@ -480,9 +480,9 @@ export const BusinessSuiteModal: React.FC<BusinessSuiteModalProps> = ({
               <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2 truncate">
                 <span>
                   {pickText(lang, {
-                    en: 'Bharat Business & Shop Office Suite',
-                    hi: 'भारत बिज़नेस व शॉप ऑफिस सूट',
-                    bn: 'ভারত বিজনেস ও শপ অফিস স্যুট',
+                    en: 'MPR Business & Shop Office Suite',
+                    hi: 'एमपीआर बिज़नेस व शॉप ऑफिस सूट',
+                    bn: 'এম্পিয়ার বিজনেস ও শপ অফিস স্যুট',
                   })}
                 </span>
                 <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">

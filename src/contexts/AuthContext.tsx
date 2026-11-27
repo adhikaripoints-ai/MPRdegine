@@ -35,6 +35,7 @@ import {
   deriveAuthPasswordFromPin,
 } from '../firebase';
 import { SubscriptionPlan } from '../../shared/subscriptionPlans';
+import { reportSecurityAlert } from '../utils/securityShield';
 
 export type AccountStatus = 'active' | 'banned' | 'blocked' | 'kicked';
 
@@ -181,6 +182,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [nowMs, setNowMs] = useState(() => Date.now());
   const creatingTrialUidRef = React.useRef<string | null>(null);
   const pendingTrialStartMapRef = React.useRef<Record<string, number>>({});
+  const failedPinRef = React.useRef<{ count: number; lockedUntil: number }>({
+    count: 0,
+    lockedUntil: 0,
+  });
   const [moderationLock, setModerationLock] = useState<ModerationLock | null>(null);
   const [isUserPanelOpen, setIsUserPanelOpen] = useState(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
@@ -295,7 +300,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             status: profile.status,
             reason:
               profile.banReason ||
-              'Access restricted by Bharat Design Administrator.',
+              'Access restricted by MPR Studio Administrator.',
           });
           setIsUserPanelOpen(false);
           setIsAdminPanelOpen(false);
@@ -460,6 +465,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (existingSnap.exists()) {
           const data = existingSnap.data() as UserProfileDoc;
           if (data.status !== 'active' && cred.user.email !== BOOTSTRAPPED_ADMIN_EMAIL) {
+            void reportSecurityAlert({
+              category: 'suspicious_activity',
+              severity: 'medium',
+              source: 'auth_guard',
+              title: `Restricted (${data.status.toUpperCase()}) Account Login Attempt`,
+              detail: `${cred.user.email || cred.user.uid} attempted Google sign-in while status="${data.status}".`,
+              actorUid: cred.user.uid,
+              actorEmail: cred.user.email || '',
+              blocked: true,
+            });
             setModerationLock({
               status: data.status,
               reason: data.banReason || 'Access restricted by Administrator.',
@@ -532,6 +547,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { ok: false, error: 'Please enter both Email ID and PIN.' };
     }
 
+    const now = Date.now();
+    if (failedPinRef.current.lockedUntil > now) {
+      const waitSec = Math.ceil((failedPinRef.current.lockedUntil - now) / 1000);
+      return {
+        ok: false,
+        code: 'PIN_LOCKOUT',
+        error: `Too many failed PIN attempts. Security Shield locked login for ${waitSec}s.`,
+      };
+    }
+
     try {
       setModerationLock(null);
       const derivedPass = await deriveAuthPasswordFromPin(cleanEmail, pin);
@@ -542,10 +567,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { ok: false, code: 'EMAIL_NOT_VERIFIED', error: 'Please verify your email link before continuing.' };
       }
 
+      failedPinRef.current = { count: 0, lockedUntil: 0 };
+
       const snap = await getDoc(doc(db, 'users', cred.user.uid));
       if (snap.exists()) {
         const data = snap.data() as UserProfileDoc;
         if (data.status !== 'active' && cred.user.email !== BOOTSTRAPPED_ADMIN_EMAIL) {
+          void reportSecurityAlert({
+            category: 'suspicious_activity',
+            severity: 'medium',
+            source: 'auth_guard',
+            title: `Restricted (${data.status.toUpperCase()}) Account Login Attempt`,
+            detail: `${cleanEmail} attempted Email/PIN login while status="${data.status}".`,
+            actorUid: cred.user.uid,
+            actorEmail: cleanEmail,
+            blocked: true,
+          });
           setModerationLock({
             status: data.status,
             reason: data.banReason || 'Access restricted by Administrator.',
@@ -568,6 +605,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           error:
             'Email/Password login is not enabled in Firebase Console yet. Please sign in with Google Verified Email.',
         };
+      }
+      failedPinRef.current.count += 1;
+      if (failedPinRef.current.count >= 3) {
+        failedPinRef.current.lockedUntil = Date.now() + 45_000;
+        void reportSecurityAlert({
+          category: 'pin_bruteforce',
+          severity: 'high',
+          source: 'auth_guard',
+          title: 'Repeated Failed PIN Login Attempt (45s Lockout)',
+          detail: `${failedPinRef.current.count} consecutive failed PIN attempts for ${cleanEmail}.`,
+          actorEmail: cleanEmail,
+          blocked: true,
+        });
       }
       return { ok: false, code, error: err?.message || 'Invalid Email or PIN.' };
     }
@@ -685,8 +735,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const verifyPinForSession = useCallback(
     async (pin: string) => {
       if (!userProfile) return false;
+      if (failedPinRef.current.lockedUntil > Date.now()) {
+        return false;
+      }
       const hash = await hashSecurityPin(pin, userProfile.pinSalt);
-      return hash === userProfile.pinHash;
+      if (hash === userProfile.pinHash) {
+        failedPinRef.current = { count: 0, lockedUntil: 0 };
+        return true;
+      }
+      failedPinRef.current.count += 1;
+      if (failedPinRef.current.count >= 3) {
+        failedPinRef.current.lockedUntil = Date.now() + 45_000;
+        void reportSecurityAlert({
+          category: 'pin_bruteforce',
+          severity: 'high',
+          source: 'auth_guard',
+          title: 'PIN Session Brute-Force Attempt Blocked',
+          detail: `${failedPinRef.current.count} consecutive incorrect Security PIN verifications by ${userProfile.email}.`,
+          actorUid: userProfile.uid,
+          actorEmail: userProfile.email,
+          blocked: true,
+        });
+      }
+      return false;
     },
     [userProfile]
   );

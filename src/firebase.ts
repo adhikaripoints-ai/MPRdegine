@@ -136,8 +136,9 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const errMsg = error instanceof Error ? error.message : String(error);
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: errMsg,
     authInfo: {
       userId: auth.currentUser?.uid ?? null,
       email: auth.currentUser?.email ?? null,
@@ -153,6 +154,33 @@ export function handleFirestoreError(
     operationType,
     path,
   };
+
+  const lowerMsg = errMsg.toLowerCase();
+  const isPermissionViolation =
+    lowerMsg.includes('permission-denied') ||
+    lowerMsg.includes('missing or insufficient permissions');
+
+  if (
+    isPermissionViolation &&
+    path &&
+    !path.startsWith('security_alerts') &&
+    !path.startsWith('test/')
+  ) {
+    void import('./utils/securityShield').then(({ reportSecurityAlert }) => {
+      void reportSecurityAlert({
+        category: 'permission_violation',
+        severity: 'high',
+        source: 'firestore_guard',
+        title: `Blocked Unauthorized DB ${operationType.toUpperCase()}`,
+        detail: `Denied ${operationType} on "${path}" (${errMsg.slice(0, 180)})`,
+        actorUid: auth.currentUser?.uid,
+        actorEmail: auth.currentUser?.email || '',
+        path,
+        blocked: true,
+      });
+    });
+  }
+
   console.error('Firestore Error:', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }

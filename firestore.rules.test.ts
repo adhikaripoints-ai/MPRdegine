@@ -147,4 +147,26 @@ export const DIRTY_DOZEN_CASES = [
     auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '20. Non-admin trying to read or list /security_alerts',
+    path: '/security_alerts',
+    operation: 'list',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '21. Regular user trying to update or delete /security_alerts/al1 to erase evidence',
+    path: '/security_alerts/al1',
+    operation: 'delete',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '22. Verified user forging another actorUid or pre-resolved status on /security_alerts/al_fake',
+    path: '/security_alerts/al_fake',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { alertId: 'al_fake', actorUid: 'u2', status: 'resolved' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

@@ -195,10 +195,10 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
       userProfile?.displayName ||
       firebaseUser.displayName ||
       firebaseUser.email?.split('@')[0] ||
-      'Bharat Creator'
+      'MPR Creator'
     )
       .trim()
-      .slice(0, FEEDBACK_CONSTRAINTS.MAX_AUTHOR_NAME_LEN) || 'Bharat Creator';
+      .slice(0, FEEDBACK_CONSTRAINTS.MAX_AUTHOR_NAME_LEN) || 'MPR Creator';
 
     const cleanEmail = (firebaseUser.email || '').trim().slice(0, FEEDBACK_CONSTRAINTS.MAX_EMAIL_LEN);
     if (!cleanEmail || cleanEmail.length < 3) {
@@ -380,9 +380,9 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                   </div>
                   <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed pt-1">
                     {pickText(lang, {
-                      en: 'Your message is synced directly with the Bharat Design team. Check "My Inbox" anytime for status updates and official replies.',
-                      hi: 'आपका संदेश सीधे भारत डिज़ाइन टीम तक पहुँच गया है। जवाब देखने के लिए "मेरा इनबॉक्स" खोलें।',
-                      bn: 'আপনার বার্তা সরাসরি ভারত ডিজাইন টিমের কাছে পৌঁছেছে। স্ট্যাটাস ও উত্তর দেখতে "আমার ইনবক্স" দেখুন।',
+                      en: 'Your message is synced directly with the MPR Studio team. Check "My Inbox" anytime for status updates and official replies.',
+                      hi: 'आपका संदेश सीधे एमपीआर स्टूडियो टीम तक पहुँच गया है। जवाब देखने के लिए "मेरा इनबॉक्स" खोलें।',
+                      bn: 'আপনার বার্তা সরাসরি এম্পিয়ার স্টুডিও টিমের কাছে পৌঁছেছে। স্ট্যাটাস ও উত্তর দেখতে "আমার ইনबॉक्स" দেখুন।',
                     })}
                   </p>
                 </div>
@@ -782,9 +782,9 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                             <MessageCircleReply className="w-3.5 h-3.5" />
                             <span>
                               {pickText(lang, {
-                                en: 'Bharat Design Team Reply',
-                                hi: 'भारत डिज़ाइन टीम का जवाब',
-                                bn: 'ভারত ডিজাইন টিমের উত্তর',
+                                en: 'MPR Studio Team Reply',
+                                hi: 'एमपीआर स्टूडियो टीम का जवाब',
+                                bn: 'এম্পিয়ার স্টুডিও টিমের উত্তর',
                               })}
                             </span>
                           </div>

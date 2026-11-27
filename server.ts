@@ -12,6 +12,20 @@ import {
   handleVerifyPayment,
   handleRazorpayCallbackRedirect,
 } from './shared/razorpayHandlers';
+import { getMockBusinessAnalytics } from './shared/businessAnalytics';
+import { handleTextToAudio } from './shared/ttsHandler';
+import {
+  SECURITY_RESPONSE_HEADERS,
+  applyServerSecurityAction,
+  getBlockedIpsSummary,
+  inspectSecurityPayload,
+  isIpBlocked,
+  listServerSecurityEvents,
+  normalizeClientIp,
+  recordServerSecurityEvent,
+  registerIpStrike,
+  verifyAdminAuthorizationHeader,
+} from './shared/securityGuard';
 
 dotenv.config();
 
@@ -34,27 +48,123 @@ function resolveServerPort(): number {
 }
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = resolveServerPort();
+
+// Apply strict iframe-compatible security headers on all responses
+app.use((_req, res, next) => {
+  for (const [header, value] of Object.entries(SECURITY_RESPONSE_HEADERS)) {
+    res.setHeader(header, value);
+  }
+  next();
+});
 
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Simple in-memory rate limiter per IP (prevents abuse)
-const requestCounts = new Map<string, { count: number; resetTime: number }>();
+// Block common scanner / sensitive-file intrusion probes immediately and alert Admin
+app.use((req, res, next) => {
+  const lowerPath = (req.path || '').toLowerCase();
+  const isSensitiveProbe =
+    lowerPath === '/.env' ||
+    lowerPath.startsWith('/.env.') ||
+    lowerPath.startsWith('/.git') ||
+    lowerPath.includes('wp-login') ||
+    lowerPath.includes('wp-admin') ||
+    lowerPath.includes('phpmyadmin') ||
+    lowerPath.includes('..');
+
+  if (isSensitiveProbe) {
+    const ip = normalizeClientIp(req.headers['x-forwarded-for'] as string, req.socket.remoteAddress);
+    registerIpStrike(ip, true);
+    recordServerSecurityEvent({
+      category: 'path_probe',
+      severity: 'high',
+      title: 'Sensitive Server Path Probe Blocked',
+      detail: `Blocked probe request to ${req.path.slice(0, 100)}`,
+      ip,
+      path: req.path,
+      method: req.method,
+      blocked: true,
+    });
+    return res.status(403).json({
+      success: false,
+      code: 'SECURITY_BLOCKED',
+      error: 'Access denied by MPR Studio Security Shield.',
+    });
+  }
+  next();
+});
+
+// Progressive rate limiter, IP shield & payload threat detector on /api/*
+const requestCounts = new Map<string, { count: number; resetTime: number; alertedWindow?: boolean }>();
+const reportRateCounts = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
-const MAX_REQUESTS_PER_MINUTE = 25;
+const MAX_REQUESTS_PER_MINUTE = 45;
+const MAX_SECURITY_REPORTS_PER_MINUTE = 12;
 
 app.use('/api/', (req, res, next) => {
-  const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
+  const ip = normalizeClientIp(req.headers['x-forwarded-for'] as string, req.socket.remoteAddress);
   const now = Date.now();
-  const entry = requestCounts.get(ip);
 
+  // 1. Check active temporary IP block
+  const blockStatus = isIpBlocked(ip);
+  if (blockStatus.blocked) {
+    return res.status(403).json({
+      success: false,
+      code: 'IP_TEMPORARILY_BLOCKED',
+      error: `Security Shield blocked suspicious activity. Retry in ${blockStatus.retryAfterSec}s.`,
+    });
+  }
+
+  // 2. Inspect URL query & request body for XSS / prototype pollution / NoSQL / traversal attacks
+  const urlCheck = inspectSecurityPayload(req.originalUrl);
+  const queryCheck = inspectSecurityPayload(req.query);
+  const bodyCheck = inspectSecurityPayload(req.body);
+  const failedCheck = !urlCheck.safe ? urlCheck : !queryCheck.safe ? queryCheck : !bodyCheck.safe ? bodyCheck : null;
+
+  if (failedCheck) {
+    const immediate = failedCheck.severity === 'critical';
+    const nowBlocked = registerIpStrike(ip, immediate);
+    recordServerSecurityEvent({
+      category: failedCheck.category || 'malicious_payload',
+      severity: failedCheck.severity || 'high',
+      title: nowBlocked ? 'Attack Blocked & IP Quarantined' : 'Malicious API Payload Blocked',
+      detail: failedCheck.reason || 'Suspicious request signature blocked by Security Shield.',
+      ip,
+      path: req.originalUrl,
+      method: req.method,
+      blocked: true,
+    });
+    return res.status(403).json({
+      success: false,
+      code: 'SECURITY_BLOCKED',
+      error: 'Request blocked by MPR Studio Security Shield.',
+    });
+  }
+
+  // 3. Enforce per-IP rate limiting
+  const entry = requestCounts.get(ip);
   if (!entry || now > entry.resetTime) {
-    requestCounts.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    requestCounts.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW, alertedWindow: false });
     return next();
   }
 
   if (entry.count >= MAX_REQUESTS_PER_MINUTE) {
+    if (!entry.alertedWindow) {
+      entry.alertedWindow = true;
+      registerIpStrike(ip, false);
+      recordServerSecurityEvent({
+        category: 'rate_limit',
+        severity: 'medium',
+        title: 'API Rate-Limit Flood Detected',
+        detail: `IP exceeded ${MAX_REQUESTS_PER_MINUTE} requests/min on ${req.path}`,
+        ip,
+        path: req.originalUrl,
+        method: req.method,
+        blocked: true,
+      });
+    }
     return res.status(429).json({
       success: false,
       error: 'Rate limit exceeded: Please wait a moment before sending more requests.',
@@ -133,6 +243,20 @@ app.get('/api/health', (_req, res) => {
     freeModelProvider: 'Pollinations.ai (FLUX.1 / SDXL Open-Source)',
     geminiAssistant: Boolean(geminiAi),
   });
+});
+
+app.get('/api/business-analytics', (req, res) => {
+  const rawRange = typeof req.query.range === 'string' ? req.query.range : '7d';
+  const payload = getMockBusinessAnalytics(rawRange);
+  return res.json({
+    success: true,
+    ...payload,
+  });
+});
+
+app.post('/api/text-to-audio', async (req, res) => {
+  const result = await handleTextToAudio(req.body || {}, process.env.GEMINI_API_KEY);
+  return res.status(result.status).json(result.body);
 });
 
 /**
@@ -658,6 +782,21 @@ app.post('/api/razorpay/create-checkout', async (req, res) => {
 
 app.post('/api/razorpay/verify', async (req, res) => {
   const result = await handleVerifyPayment(req.body || {}, process.env);
+  if (result.body?.code === 'PAYMENT_SIGNATURE_INVALID') {
+    const ip = normalizeClientIp(req.headers['x-forwarded-for'] as string, req.socket.remoteAddress);
+    registerIpStrike(ip, true);
+    recordServerSecurityEvent({
+      category: 'payment_tamper',
+      severity: 'critical',
+      title: 'Forged Razorpay Payment Signature Blocked',
+      detail: 'Submitted payment verification signature failed HMAC verification.',
+      ip,
+      path: req.originalUrl,
+      method: req.method,
+      actorEmail: typeof req.body?.customerEmail === 'string' ? req.body.customerEmail : '',
+      blocked: true,
+    });
+  }
   return res.status(result.status).json(result.body);
 });
 
@@ -676,6 +815,118 @@ app.get('/api/razorpay/callback', async (req, res) => {
     process.env
   );
   return res.redirect(303, redirectUrl);
+});
+
+/**
+ * Security Shield Telemetry & Admin Intrusion Command Center API
+ */
+app.post('/api/security/report', (req, res) => {
+  const ip = normalizeClientIp(req.headers['x-forwarded-for'] as string, req.socket.remoteAddress);
+  const now = Date.now();
+  const rEntry = reportRateCounts.get(ip);
+  if (!rEntry || now > rEntry.resetTime) {
+    reportRateCounts.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+  } else if (rEntry.count >= MAX_SECURITY_REPORTS_PER_MINUTE) {
+    return res.status(429).json({ success: false, error: 'Too many security reports.' });
+  } else {
+    rEntry.count += 1;
+  }
+
+  const body = (req.body || {}) as Record<string, unknown>;
+  const allowedCategories = new Set([
+    'permission_violation',
+    'pin_bruteforce',
+    'tamper_attempt',
+    'xss_injection',
+    'payment_tamper',
+    'trial_tamper',
+    'suspicious_activity',
+  ]);
+  const allowedSeverities = new Set(['low', 'medium', 'high', 'critical']);
+
+  const category =
+    typeof body.category === 'string' && allowedCategories.has(body.category)
+      ? (body.category as any)
+      : 'suspicious_activity';
+  const severity =
+    typeof body.severity === 'string' && allowedSeverities.has(body.severity)
+      ? (body.severity as any)
+      : 'medium';
+  const title =
+    typeof body.title === 'string' && body.title.trim().length >= 3
+      ? body.title.trim().slice(0, 120)
+      : 'Client Security Shield Alert';
+  const detail =
+    typeof body.detail === 'string' ? body.detail.trim().slice(0, 500) : '';
+  const actorUid =
+    typeof body.actorUid === 'string' ? body.actorUid.trim().slice(0, 128) : '';
+  const actorEmail =
+    typeof body.actorEmail === 'string' ? body.actorEmail.trim().slice(0, 150) : '';
+
+  const recorded = recordServerSecurityEvent({
+    category,
+    severity,
+    title,
+    detail,
+    ip,
+    path: typeof body.path === 'string' ? body.path.slice(0, 120) : '/',
+    method: 'CLIENT',
+    actorUid,
+    actorEmail,
+    blocked: Boolean(body.blocked ?? true),
+  });
+
+  return res.status(201).json({ success: true, eventId: recorded.id });
+});
+
+app.get('/api/security/events', async (req, res) => {
+  const authCheck = await verifyAdminAuthorizationHeader(req.headers.authorization);
+  if (!authCheck.ok) {
+    const ip = normalizeClientIp(req.headers['x-forwarded-for'] as string, req.socket.remoteAddress);
+    registerIpStrike(ip, true);
+    recordServerSecurityEvent({
+      category: 'permission_violation',
+      severity: 'critical',
+      title: 'Unauthorized Admin Security Feed Access Blocked',
+      detail: authCheck.error || 'Non-admin attempted to read /api/security/events',
+      ip,
+      path: req.originalUrl,
+      method: req.method,
+      blocked: true,
+    });
+    return res.status(403).json({
+      success: false,
+      code: 'ADMIN_AUTH_REQUIRED',
+      error: authCheck.error || 'Administrator privileges required.',
+    });
+  }
+
+  return res.json({
+    success: true,
+    events: listServerSecurityEvents(),
+    blockedIps: getBlockedIpsSummary(),
+  });
+});
+
+app.post('/api/security/events/action', async (req, res) => {
+  const authCheck = await verifyAdminAuthorizationHeader(req.headers.authorization);
+  if (!authCheck.ok) {
+    return res.status(403).json({
+      success: false,
+      code: 'ADMIN_AUTH_REQUIRED',
+      error: authCheck.error || 'Administrator privileges required.',
+    });
+  }
+
+  const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+  const targetId = typeof req.body?.targetId === 'string' ? req.body.targetId.trim() : undefined;
+  const result = applyServerSecurityAction(action, targetId);
+  return res.status(result.ok ? 200 : 400).json({
+    success: result.ok,
+    message: result.message,
+    events: listServerSecurityEvents(),
+    blockedIps: getBlockedIpsSummary(),
+  });
 });
 
 async function startServer() {
@@ -697,7 +948,7 @@ async function startServer() {
     });
 
     httpServer.listen(PORT, '0.0.0.0', () => {
-      console.log(`Bharat Design server listening on http://0.0.0.0:${PORT}`);
+      console.log(`MPR Studio server listening on http://0.0.0.0:${PORT}`);
     });
 
     await vitePromise;
@@ -708,7 +959,7 @@ async function startServer() {
     });
 
     httpServer.listen(PORT, '0.0.0.0', () => {
-      console.log(`Bharat Design server listening on http://0.0.0.0:${PORT}`);
+      console.log(`MPR Studio server listening on http://0.0.0.0:${PORT}`);
     });
   }
 }

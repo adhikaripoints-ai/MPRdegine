@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   X,
   Sparkles,
@@ -22,6 +22,7 @@ import {
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useAuth } from '../contexts/AuthContext';
+import { BusinessSuiteAnalytics } from './BusinessSuiteAnalytics';
 
 interface HomeDashboardModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ interface HomeDashboardModalProps {
   onOpenPdfStudio?: () => void;
   onOpenPhotoStudio?: () => void;
   onOpenAudioStudio?: () => void;
+  onOpenTextToAudio?: () => void;
   onOpenBusinessSuite?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
@@ -56,6 +58,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenPdfStudio,
   onOpenPhotoStudio,
   onOpenAudioStudio,
+  onOpenTextToAudio,
   onOpenBusinessSuite,
   onOpenTemplates,
   onOpenQrCode,
@@ -63,23 +66,34 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   const { lang, setLang, t } = useLanguage();
   const { isPaidPro, isTrialActive, openPricing } = useSubscription();
   const { isAdmin, trialSecondsRemaining } = useAuth();
+  const [dashboardView, setDashboardView] = useState<'tools' | 'analytics'>('tools');
 
   if (!isOpen) return null;
 
-  const badgeChar = lang === 'hi' ? 'भा' : lang === 'bn' ? 'ভা' : 'BD';
+  const badgeChar = lang === 'hi' ? 'एम' : lang === 'bn' ? 'এম' : 'MPR';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div
+        className={`bg-slate-900 border border-slate-800 rounded-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden transition-all duration-200 ${
+          dashboardView === 'analytics' ? 'max-w-5xl' : 'max-w-3xl'
+        }`}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
+        <div className="flex flex-wrap items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/70 gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-sm font-black text-slate-950 shadow-md shadow-amber-500/20 shrink-0">
               {badgeChar}
             </div>
             <div>
               <h1 className="text-base font-bold text-white flex items-center gap-2 flex-wrap">
-                <span>Bharat Design Studio</span>
+                <span>
+                  {pickText(lang, {
+                    en: 'MPR Studio',
+                    hi: 'एमपीआर स्टूडियो',
+                    bn: 'এম্পিয়ার স্টুডিও',
+                  })}
+                </span>
                 <span className="text-[10px] font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-full">
                   EN • हिन्दी • বাংলা
                 </span>
@@ -90,7 +104,52 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {/* Dashboard View Switcher */}
+            <div
+              role="tablist"
+              aria-label="Dashboard sections"
+              className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dashboardView === 'tools'}
+                onClick={() => setDashboardView('tools')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  dashboardView === 'tools'
+                    ? 'bg-slate-800 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {pickText(lang, {
+                  en: 'Studio Tools',
+                  hi: 'स्टूडियो टूल्स',
+                  bn: 'স্টুডিও টুলস',
+                })}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dashboardView === 'analytics'}
+                onClick={() => setDashboardView('analytics')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  dashboardView === 'analytics'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-amber-300 hover:text-amber-200'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>
+                  {pickText(lang, {
+                    en: 'Business Suite Analytics',
+                    hi: 'बिज़नेस एनालिटिक्स',
+                    bn: 'বিজনেস অ্যানালিটিক্স',
+                  })}
+                </span>
+              </button>
+            </div>
+
             <div className="hidden sm:flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5">
               {(['en', 'hi', 'bn'] as const).map((code) => (
                 <button
@@ -118,14 +177,27 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
 
         {/* Dashboard Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
+          {dashboardView === 'analytics' ? (
+            <BusinessSuiteAnalytics
+              onOpenFullSuite={
+                onOpenBusinessSuite
+                  ? () => {
+                      onClose();
+                      onOpenBusinessSuite();
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <>
           {/* Welcome Banner */}
           <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-transparent border border-amber-500/30 rounded-2xl relative overflow-hidden">
             <div className="max-w-xl space-y-1.5 z-10 relative">
               <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
                 {pickText(lang, {
-                  en: 'Welcome to Bharat Design · नमस्ते · স্বাগতম',
-                  hi: 'भारत डिज़ाइन में आपका स्वागत है · Welcome · স্বাগতম',
-                  bn: 'ভারত ডিজাইনে স্বাগতম · नमस्ते · Welcome',
+                  en: 'Welcome to MPR Studio · नमस्ते · স্বাগতম',
+                  hi: 'एमपीआर स्टूडियो में आपका स्वागत है · Welcome · স্বাগতম',
+                  bn: 'এম্পিয়ার স্টুডিওতে স্বাগতম · नमस्ते · Welcome',
                 })}
               </span>
               <h2 className="text-lg sm:text-xl font-extrabold text-white">
@@ -137,9 +209,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {pickText(lang, {
-                  en: 'Generate real AI backdrops with Bharat AI Studio. Keep business names, prices, and Hindi/Bengali/English text in 100% editable vector layers.',
-                  hi: 'भारत AI स्टूडियो से असली AI बैकग्राउंड बनाएँ। व्यापार का नाम, कीमत, और हिन्दी/বাংলা/English टेक्स्ट 100% एडिटेबल लेयर्स में सुरक्षित रखें।',
-                  bn: 'ভারত AI স্টুডিও দিয়ে আসল AI ছবি তৈরি করুন। ব্যবসার নাম, দাম এবং বাংলা/हिन्दी/English লেখা ১০০% এডিটেবল ভেক্টর লেয়ারে রাখুন।',
+                  en: 'Generate real AI backdrops with MPR AI Studio. Keep business names, prices, and Hindi/Bengali/English text in 100% editable vector layers.',
+                  hi: 'एमपीआर AI स्टूडियो से असली AI बैकग्राउंड बनाएँ। व्यापार का नाम, कीमत, और हिन्दी/বাংলা/English टेक्स्ट 100% एडिटेबल लेयर्स में सुरक्षित रखें।',
+                  bn: 'এম্পিয়ার স্টুডিও দিয়ে আসল AI ছবি তৈরি করুন। ব্যবসার নাম, দাম এবং বাংলা/हिन्दी/English লেখা ১০০% এডিটেবল ভেক্টর লেয়ারে রাখুন।',
                 })}
               </p>
             </div>
@@ -371,9 +443,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                 <div>
                   <h4 className="text-sm font-bold text-white group-hover:text-rose-300 transition-colors">
                     {pickText(lang, {
-                      en: 'Bharat PDF Studio — Create, Edit, Merge & Sign',
-                      hi: 'भारत PDF स्टूडियो — बनाएँ, संपादित करें, मर्ज व हस्ताक्षर करें',
-                      bn: 'ভারত PDF স্টুডিও — তৈরি, এডিট, মার্জ ও স্বাক্ষর',
+                      en: 'MPR PDF Studio — Create, Edit, Merge & Sign',
+                      hi: 'एमपीआर PDF स्टूडियो — बनाएँ, संपादित करें, मर्ज व हस्ताक्षर करें',
+                      bn: 'এম্পিয়ার PDF স্টুডিও — তৈরি, এডিট, মার্জ ও স্বাক্ষর',
                     })}
                   </h4>
                   <p className="text-xs text-slate-400">
@@ -405,9 +477,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                 <div>
                   <h4 className="text-sm font-bold text-white group-hover:text-sky-300 transition-colors">
                     {pickText(lang, {
-                      en: 'Bharat Photo Studio — Pro Color, Filters, Crop & Retouch',
-                      hi: 'भारत फ़ोटो स्टूडियो — कलर ग्रेडिंग, फ़िल्टर, क्रॉप व रोटेट',
-                      bn: 'ভারত ফটো স্টুডিও — প্রো কালার, ফিল্টার, ক্রপ ও এডিট',
+                      en: 'MPR Photo Studio — Pro Color, Filters, Crop & Retouch',
+                      hi: 'एमपीआर फ़ोटो स्टूडियो — कलर ग्रेडिंग, फ़िल्टर, क्रॉप व रोटेट',
+                      bn: 'এম্পিয়ার ফটো স্টুডিও — প্রো কালার, ফিল্টার, ক্রপ ও এডিট',
                     })}
                   </h4>
                   <p className="text-xs text-slate-400">
@@ -423,73 +495,118 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
             </div>
           )}
 
-          {/* Quick Feature: Bharat Audio Studio */}
+          {/* Quick Feature: Bharat Audio Studio & AI Text-to-Audio */}
           {onOpenAudioStudio && (
-            <div
-              onClick={() => {
-                onClose();
-                onOpenAudioStudio();
-              }}
-              className="p-4 bg-gradient-to-r from-emerald-500/10 via-slate-950 to-teal-500/10 border border-emerald-500/35 hover:border-emerald-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
-            >
+            <div className="p-4 bg-gradient-to-r from-emerald-500/10 via-slate-950 to-teal-500/10 border border-emerald-500/35 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/35 flex items-center justify-center text-emerald-300 shrink-0">
                   <AudioLines className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white group-hover:text-emerald-300 transition-colors">
+                  <h4 className="text-sm font-bold text-white">
                     {pickText(lang, {
-                      en: 'Bharat Audio Studio — Voice Record, Noise Removal & Edit',
-                      hi: 'भारत ऑडियो स्टूडियो — वॉइस रिकॉर्ड, नॉइज़ रिमूवल व एडिट',
-                      bn: 'ভারত অডিও স্টুডিও — ভয়েস রেকর্ড, নয়েজ রিমুভ ও এডিট',
+                      en: 'MPR Audio Studio — Text to Audio, Voice Rec & Edit',
+                      hi: 'एमपीआर ऑडियो स्टूडियो — टेक्स्ट टू ऑडियो, रिकॉर्ड व एडिट',
+                      bn: 'এম্পিয়ার অডিও স্টুডিও — টেক্সট টু অডিও, রেকর্ড ও এডিট',
                     })}
                   </h4>
                   <p className="text-xs text-slate-400">
                     {pickText(lang, {
-                      en: 'Record mic audio, cut fan & background hiss, trim clips, apply Bass/Treble EQ & export clean WAV.',
-                      hi: 'माइक से रिकॉर्ड करें, बैकग्राउंड शोर हटाएँ, ट्रिम करें और साफ़ WAV डाउनलोड करें।',
-                      bn: 'মাইক দিয়ে ভয়েস রেকর্ড, ব্যাকগ্রাউন্ড নয়েজ রিমুভ, ট্রিম, EQ ও ক্লিন WAV ডাউনলোড করুন।',
+                      en: 'Generate Bengali/Hindi/English speech from text, record mic audio, cut noise, trim & export WAV.',
+                      hi: 'टेक्स्ट से आवाज़ बनाएँ, माइक रिकॉर्ड करें, शोर हटाएँ, ट्रिम करें और WAV डाउनलोड करें।',
+                      bn: 'লেখা থেকে বাংলা/হিন্দি/ইংরেজি অডিও তৈরি, ভয়েস রেকর্ড, নয়েজ রিমুভ, ট্রিম ও WAV ডাউনলোড করুন।',
                     })}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 transition-colors shrink-0 ml-2" />
+              <div className="flex items-center gap-2 shrink-0">
+                {onOpenTextToAudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenTextToAudio();
+                    }}
+                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {pickText(lang, {
+                      en: 'Text to Audio',
+                      hi: 'टेक्स्ट टू ऑडियो',
+                      bn: 'টেক্সট টু অডিও',
+                    })}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAudioStudio();
+                  }}
+                  className="px-3 py-1.5 bg-slate-900 border border-slate-700 hover:border-emerald-400 text-slate-200 font-semibold rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                >
+                  <span>
+                    {pickText(lang, {
+                      en: 'Voice Editor',
+                      hi: 'वॉइस एडिटर',
+                      bn: 'ভয়েস এডিটর',
+                    })}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
-          {/* Quick Feature: Bharat Business & Shop Office Suite */}
-          {onOpenBusinessSuite && (
-            <div
-              onClick={() => {
-                onClose();
-                onOpenBusinessSuite();
-              }}
-              className="p-4 bg-gradient-to-r from-amber-500/10 via-slate-950 to-emerald-500/10 border border-amber-500/35 hover:border-amber-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center text-amber-300 shrink-0">
-                  <BarChart3 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors">
-                    {pickText(lang, {
-                      en: 'Shop Office Suite — Analytics Board, GST Billing & Stock',
-                      hi: 'शॉप ऑफिस सूट — डेटा बोर्ड, GST बिलिंग, स्टॉक व खाता',
-                      bn: 'শপ অফিস স্যুট — ডেটা অ্যানালিটিক্স, GST বিল, স্টক ও খাতা',
-                    })}
-                  </h4>
-                  <p className="text-xs text-slate-400">
-                    {pickText(lang, {
-                      en: 'Track daily sales & expenses with charts, export CSV/PDF, build GST invoices with UPI QR, manage Stock/Khata & Price Tags.',
-                      hi: 'दैनिक बिक्री चार्ट, CSV/PDF रिपोर्ट, UPI QR सहित GST बिल, स्टॉक/खाता व प्राइस टैग बनाएँ।',
-                      bn: 'দৈনিক বিক্রি-খরচের চার্ট, CSV/PDF রিপোর্ট, UPI QR-সহ GST বিল, স্টক/খাতা ও প্রাইস ট্যাগ তৈরি করুন।',
-                    })}
-                  </p>
-                </div>
+          {/* Quick Feature: Bharat Business & Shop Office Suite + Inline Analytics Board */}
+          <div className="p-4 bg-gradient-to-r from-amber-500/10 via-slate-950 to-emerald-500/10 border border-amber-500/35 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center text-amber-300 shrink-0">
+                <BarChart3 className="w-5 h-5" />
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0 ml-2" />
+              <div>
+                <h4 className="text-sm font-bold text-white">
+                  {pickText(lang, {
+                    en: 'Business Suite Analytics, GST Billing & Stock',
+                    hi: 'बिज़नेस सूट एनालिटिक्स, GST बिलिंग व स्टॉक',
+                    bn: 'বিজনেস স্যুট অ্যানালিটিক্স, GST বিল ও স্টক',
+                  })}
+                </h4>
+                <p className="text-xs text-slate-400">
+                  {pickText(lang, {
+                    en: 'Inspect live store sales charts, stock reorder levels, and GST invoice history right in your dashboard.',
+                    hi: 'डैशबोर्ड में ही स्टोर बिक्री चार्ट, इन्वेंटरी स्तर और GST इनवॉइस इतिहास देखें।',
+                    bn: 'ড্যাশবোর্ডেই স্টোর বিক্রি, ইনভেন্টরি স্টক ও GST চালানের তালিকা দেখুন।',
+                  })}
+                </p>
+              </div>
             </div>
-          )}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDashboardView('analytics')}
+                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {pickText(lang, {
+                  en: 'View Analytics',
+                  hi: 'एनालिटिक्स देखें',
+                  bn: 'অ্যানালিটিক্স দেখুন',
+                })}
+              </button>
+              {onOpenBusinessSuite && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenBusinessSuite();
+                  }}
+                  className="px-3 py-1.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 font-semibold rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                >
+                  <span>POS &amp; Ledger</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Bharat Design Pro Subscription Card */}
           <div
@@ -514,9 +631,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                         })
                       : isPaidPro
                       ? pickText(lang, {
-                          en: 'Bharat Design Pro Active',
-                          hi: 'भारत डिज़ाइन प्रो सक्रिय',
-                          bn: 'Bharat Design Pro চালু আছে',
+                          en: 'MPR Studio Pro Active',
+                          hi: 'एमपीआर स्टूडियो प्रो सक्रिय',
+                          bn: 'এম্পিয়ার স্টুডিও Pro চালু আছে',
                         })
                       : isTrialActive
                       ? pickText(lang, {
@@ -525,9 +642,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                           bn: `৫ মিনিট ট্রায়াল চালু (${String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:${String(trialSecondsRemaining % 60).padStart(2, '0')} বাকি)`,
                         })
                       : pickText(lang, {
-                          en: 'Upgrade to Bharat Design Pro',
-                          hi: 'भारत डिज़ाइन प्रो में अपग्रेड करें',
-                          bn: 'Bharat Design Pro-তে আপগ্রেড করুন',
+                          en: 'Upgrade to MPR Studio Pro',
+                          hi: 'एमपीआर स्टूडियो प्रो में अपग्रेड करें',
+                          bn: 'এম্পিয়ার স্টুডিও Pro-তে আপগ্রেড করুন',
                         })}
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
@@ -558,6 +675,8 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               </p>
             </div>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}

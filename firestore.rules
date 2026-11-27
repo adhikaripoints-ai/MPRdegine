@@ -217,6 +217,34 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSecurityAlert(data, alertId) {
+      return data.keys().hasAll([
+          'alertId', 'category', 'severity', 'title', 'detail',
+          'actorUid', 'actorEmail', 'source', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'alertId', 'category', 'severity', 'title', 'detail',
+          'actorUid', 'actorEmail', 'source', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.alertId) && data.alertId == alertId &&
+        data.category in [
+          'permission_violation', 'pin_bruteforce', 'tamper_attempt',
+          'xss_injection', 'payment_tamper', 'trial_tamper', 'suspicious_activity'
+        ] &&
+        data.severity in ['low', 'medium', 'high', 'critical'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.detail is string && data.detail.size() <= 500 &&
+        isValidId(data.actorUid) &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 150 &&
+        data.source in ['client_shield', 'firestore_guard', 'auth_guard', 'payment_guard'] &&
+        data.status in ['open', 'acknowledged', 'resolved', 'blocked'] &&
+        data.adminNote is string && data.adminNote.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------
@@ -483,6 +511,36 @@ service cloud.firestore {
       allow delete: if isValidId(feedbackId) && (
         isAdmin() || (isEmailVerified() && existing().userId == request.auth.uid)
       );
+    }
+
+    // Admin-only Real-Time Security & Intrusion Alert Ledger
+    match /security_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isValidId(alertId) &&
+        isEmailVerified() &&
+        isValidSecurityAlert(incoming(), alertId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
+        incoming().status == 'open' &&
+        incoming().adminNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(alertId) &&
+        isAdmin() &&
+        isValidSecurityAlert(incoming(), alertId) &&
+        incoming().alertId == existing().alertId &&
+        incoming().actorUid == existing().actorUid &&
+        incoming().actorEmail == existing().actorEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(alertId) && isAdmin();
     }
   }
 }

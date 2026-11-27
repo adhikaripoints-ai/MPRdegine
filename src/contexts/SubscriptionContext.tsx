@@ -11,6 +11,7 @@ import {
 } from '../../shared/subscriptionPlans';
 import { useAuth } from './AuthContext';
 import { IS_ISOLATED_TEST_TAB, OperationType, db, handleFirestoreError } from '../firebase';
+import { isValidSignedTokenShape, reportSecurityAlert } from '../utils/securityShield';
 
 const PRO_STORAGE_KEY = 'bharat_design_pro_session_v1';
 const getProStorage = (): Storage => (IS_ISOLATED_TEST_TAB ? sessionStorage : localStorage);
@@ -129,12 +130,23 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
       }
 
-      // Verify any saved Pro token with server
+      // Verify any saved Pro token with server & detect localStorage tampering
       const savedRaw = getProStorage().getItem(PRO_STORAGE_KEY);
       if (savedRaw) {
         try {
           const saved = JSON.parse(savedRaw) as ProStatusData;
-          if (saved?.token) {
+          if (!isValidSignedTokenShape(saved?.token)) {
+            getProStorage().removeItem(PRO_STORAGE_KEY);
+            setProStatus({ active: false });
+            void reportSecurityAlert({
+              category: 'tamper_attempt',
+              severity: 'high',
+              source: 'payment_guard',
+              title: 'Tampered Pro Storage Session Purged',
+              detail: 'Client storage contained an unsigned or malformed Pro session payload.',
+              blocked: true,
+            });
+          } else {
             const verifyRes = await fetch('/api/razorpay/verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -147,11 +159,20 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
               } else {
                 getProStorage().removeItem(PRO_STORAGE_KEY);
                 setProStatus({ active: false });
+                void reportSecurityAlert({
+                  category: 'payment_tamper',
+                  severity: 'high',
+                  source: 'payment_guard',
+                  title: 'Invalid Pro Token Rejected by Server',
+                  detail: 'Saved Pro session token failed HMAC server verification and was revoked.',
+                  blocked: true,
+                });
               }
             }
           }
         } catch {
           getProStorage().removeItem(PRO_STORAGE_KEY);
+          setProStatus({ active: false });
         }
       }
     } catch {
@@ -163,6 +184,40 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     refreshStatus();
+  }, [refreshStatus]);
+
+  // Watch cross-tab / DevTools storage modifications to Pro session key
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleStorageTamper = (ev: StorageEvent) => {
+      if (ev.key !== PRO_STORAGE_KEY) return;
+      if (!ev.newValue) {
+        setProStatus({ active: false });
+        return;
+      }
+      try {
+        const parsed = JSON.parse(ev.newValue) as ProStatusData;
+        if (!isValidSignedTokenShape(parsed?.token)) {
+          getProStorage().removeItem(PRO_STORAGE_KEY);
+          setProStatus({ active: false });
+          void reportSecurityAlert({
+            category: 'tamper_attempt',
+            severity: 'high',
+            source: 'client_shield',
+            title: 'Direct Storage Pro Tampering Blocked',
+            detail: 'Unauthorized localStorage modification of Pro entitlement was reverted.',
+            blocked: true,
+          });
+        } else {
+          void refreshStatus();
+        }
+      } catch {
+        getProStorage().removeItem(PRO_STORAGE_KEY);
+        setProStatus({ active: false });
+      }
+    };
+    window.addEventListener('storage', handleStorageTamper);
+    return () => window.removeEventListener('storage', handleStorageTamper);
   }, [refreshStatus]);
 
   useEffect(() => {
@@ -177,33 +232,74 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (params.get('razorpay_success') === '1') {
       const token = params.get('token') || '';
-      const planId = params.get('planId') || 'pro_monthly';
-      const paymentId = params.get('paymentId') || '';
-      const referenceId = params.get('referenceId') || '';
-      const expiresAt = Number(params.get('expiresAt')) || Date.now() + 30 * 24 * 60 * 60 * 1000;
-
-      const status: ProStatusData = {
-        active: true,
-        planId,
-        paymentId,
-        referenceId,
-        expiresAt,
-        token,
-      };
-      setProStatus(status);
-      try {
-        getProStorage().setItem(PRO_STORAGE_KEY, JSON.stringify(status));
-      } catch {
-        // Ignore storage errors
+      if (!isValidSignedTokenShape(token)) {
+        setProStatus({ active: false });
+        setPendingCallbackResult({
+          type: 'error',
+          message: 'Payment verification token missing or tampered.',
+        });
+        setIsPricingOpen(true);
+        void reportSecurityAlert({
+          category: 'payment_tamper',
+          severity: 'critical',
+          source: 'payment_guard',
+          title: 'Forged Payment Redirect Hash Blocked',
+          detail: 'Attempted #razorpay_success=1 bypass without a valid signed verification token.',
+          blocked: true,
+        });
+        return;
       }
-      setPendingCallbackResult({ type: 'success', proStatus: status });
-      setIsPricingOpen(true);
+
+      // Strictly verify callback token with server before granting Pro status
+      void (async () => {
+        try {
+          const verifyRes = await fetch('/api/razorpay/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'verify-token', token }),
+          });
+          const verifyData = verifyRes.ok ? await verifyRes.json() : null;
+          if (verifyData?.valid && verifyData?.proStatus?.active) {
+            const verifiedStatus: ProStatusData = verifyData.proStatus;
+            setProStatus(verifiedStatus);
+            try {
+              getProStorage().setItem(PRO_STORAGE_KEY, JSON.stringify(verifiedStatus));
+            } catch {
+              // Ignore storage errors
+            }
+            setPendingCallbackResult({ type: 'success', proStatus: verifiedStatus });
+            setIsPricingOpen(true);
+          } else {
+            getProStorage().removeItem(PRO_STORAGE_KEY);
+            setProStatus({ active: false });
+            setPendingCallbackResult({
+              type: 'error',
+              message: 'Payment signature could not be verified.',
+            });
+            setIsPricingOpen(true);
+            void reportSecurityAlert({
+              category: 'payment_tamper',
+              severity: 'critical',
+              source: 'payment_guard',
+              title: 'Invalid Payment Redirect Token Blocked',
+              detail: 'URL callback token failed server HMAC verification.',
+              blocked: true,
+            });
+          }
+        } catch {
+          setPendingCallbackResult({
+            type: 'error',
+            message: 'Unable to verify payment token with server.',
+          });
+          setIsPricingOpen(true);
+        }
+      })();
       return;
     }
 
     const err = params.get('razorpay_error');
     if (err) {
-      setPendingCallbackResult({ type: 'error', message: err });
+      setPendingCallbackResult({ type: 'error', message: err.slice(0, 200) });
       setIsPricingOpen(true);
     }
   }, []);

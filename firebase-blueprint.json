@@ -534,6 +534,99 @@
         }
       },
       "required": ["uid", "email", "durationSeconds", "startedAt", "updatedAt"]
+    },
+    "SecurityAlert": {
+      "title": "SecurityAlert",
+      "description": "Real-time tamper, permission violation, and brute-force security alert visible strictly to Administrators",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "description": "Unique security alert ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "permission_violation",
+            "pin_bruteforce",
+            "tamper_attempt",
+            "xss_injection",
+            "payment_tamper",
+            "trial_tamper",
+            "suspicious_activity"
+          ],
+          "description": "Security incident category"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"],
+          "description": "Threat severity level"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short summary of detected threat",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "description": "Sanitized diagnostic details of the blocked attempt",
+          "maxLength": 500
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "Firebase UID of the signed-in actor triggering the alert",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the actor",
+          "maxLength": 150
+        },
+        "source": {
+          "type": "string",
+          "enum": ["client_shield", "firestore_guard", "auth_guard", "payment_guard"],
+          "description": "Subsystem that detected the event"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "acknowledged", "resolved", "blocked"],
+          "description": "Admin triage status"
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Optional note recorded by Admin",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when alert was logged"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when alert was last triaged"
+        }
+      },
+      "required": [
+        "alertId",
+        "category",
+        "severity",
+        "title",
+        "detail",
+        "actorUid",
+        "actorEmail",
+        "source",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -568,6 +661,10 @@
     "/feedback_entries/{feedbackId}": {
       "schema": { "$ref": "#/entities/FeedbackEntry" },
       "description": "Private two-way studio feedback & admin reply records isolated to author and admin"
+    },
+    "/security_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SecurityAlert" },
+      "description": "Admin-only real-time intrusion, permission violation, and tamper alerts"
     }
   }
 }

@@ -148,7 +148,7 @@ export async function triggerRazorpayCheckout({
 
   const options: Record<string, unknown> = {
     key: resolvedKeyId,
-    name: 'Bharat Design',
+    name: 'MPR Studio',
     description: `${plan.name.en} — Pro Membership`,
     prefill,
     timeout: 900, // Keep checkout modal active for up to 15 minutes

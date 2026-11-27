@@ -143,9 +143,9 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
   ): Promise<{ imageUrl: string } | null> => {
     setStatusNotice(
       pickText(lang, {
-        en: `Bharat AI rendering... (Queue #${initialQueue}, ~${initialWait}s)`,
-        hi: `भारत AI इमेज बना रहा है... (कतार #${initialQueue}, ~${initialWait}s)`,
-        bn: `ভারত AI ছবি তৈরি করছে... (কিউ #${initialQueue}, ~${initialWait} সে.)`,
+        en: `MPR AI rendering... (Queue #${initialQueue}, ~${initialWait}s)`,
+        hi: `एमपीआर AI इमेज बना रहा है... (कतार #${initialQueue}, ~${initialWait}s)`,
+        bn: `এম্পিয়ার AI ছবি তৈরি করছে... (কিউ #${initialQueue}, ~${initialWait} সে.)`,
       })
     );
 
@@ -163,9 +163,9 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         if (typeof stData.queue_position === 'number' && !stData.done) {
           setStatusNotice(
             pickText(lang, {
-              en: `Bharat AI rendering... (Queue #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
-              hi: `भारत AI इमेज बना रहा है... (कतार #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
-              bn: `ভারত AI ছবি তৈরি করছে... (কিউ #${stData.queue_position}, ~${stData.wait_time ?? 10} সে.)`,
+              en: `MPR AI rendering... (Queue #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
+              hi: `एमपीआर AI इमेज बना रहा है... (कतार #${stData.queue_position}, ~${stData.wait_time ?? 10}s)`,
+              bn: `এম্পিয়ার AI ছবি তৈরি করছে... (কিউ #${stData.queue_position}, ~${stData.wait_time ?? 10} সে.)`,
             })
           );
         }
@@ -214,9 +214,9 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
 
     setStatusNotice(
       pickText(lang, {
-        en: 'Connecting to Bharat AI Studio engine...',
-        hi: 'भारत AI स्टूडियो इंजन से जुड़ रहे हैं...',
-        bn: 'ভারত AI স্টুডিও ইঞ্জিনের সাথে যুক্ত হচ্ছে...',
+        en: 'Connecting to MPR AI Studio engine...',
+        hi: 'एमपीआर AI स्टूडियो इंजन से जुड़ रहे हैं...',
+        bn: 'এম্পিয়ার AI স্টুডিও ইঞ্জিনের সাথে যুক্ত হচ্ছে...',
       })
     );
 
@@ -225,7 +225,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
       headers: {
         apikey: '0000000000',
         'Content-Type': 'application/json',
-        'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev',
+        'Client-Agent': 'MPRStudio:2.0:https://mprdegine.pages.dev',
       },
       body: JSON.stringify({
         prompt: cleanPrompt,
@@ -295,7 +295,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
         );
         if (hordeResult) {
           setGeneratedImage(hordeResult.imageUrl);
-          setModelInfo('Bharat AI Studio · HD Render');
+          setModelInfo('MPR AI Studio · HD Render');
           return;
         }
         throw new Error(
@@ -314,12 +314,12 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
           currentRatioObj.height
         );
         setGeneratedImage(browserResult.imageUrl);
-        setModelInfo('Bharat AI Studio · HD Render');
+        setModelInfo('MPR AI Studio · HD Render');
         return;
       }
 
       setGeneratedImage(data.imageUrl);
-      setModelInfo('Bharat AI Studio · HD Render');
+      setModelInfo('MPR AI Studio · HD Render');
     } catch (err: any) {
       const rawMsg = String(err?.message || '');
       const hasInternalWords =
@@ -345,7 +345,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     if (!generatedImage) return;
     const a = document.createElement('a');
     a.href = generatedImage;
-    a.download = `bharat-ai-art-${Date.now()}.${format === 'png' ? 'png' : 'jpg'}`;
+    a.download = `mpr-ai-art-${Date.now()}.${format === 'png' ? 'png' : 'jpg'}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -370,7 +370,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
                   })}
                 </h2>
                 <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded whitespace-nowrap">
-                  Bharat AI Studio
+                  MPR AI Studio
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">

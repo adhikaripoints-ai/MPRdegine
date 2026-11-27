@@ -58,9 +58,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <div>
               <h2 className="text-sm font-bold text-white">
                 {pickText(lang, {
-                  en: 'Curated Bharat Design Templates',
-                  hi: 'क्यूरेटेड भारत डिज़ाइन टेम्पलेट्स',
-                  bn: 'কিউরেটেড ভারত ডিজাইন টেমপ্লেট',
+                  en: 'Curated MPR Studio Templates',
+                  hi: 'क्यूरेटेड एमपीआर स्टूडियो टेम्पलेट्स',
+                  bn: 'কিউরেটেড এম্পিয়ার স্টুডিও টেমপ্লেট',
                 })}
               </h2>
               <p className="text-xs text-slate-400">

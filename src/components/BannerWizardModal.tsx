@@ -704,7 +704,7 @@ export const BannerWizardModal: React.FC<BannerWizardModalProps> = ({
                     })}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-500">Bharat AI Engine</div>
+                <div className="text-[10px] text-slate-500">MPR AI Engine</div>
               </button>
             </div>
             {aiBgError && (

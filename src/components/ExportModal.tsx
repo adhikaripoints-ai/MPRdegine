@@ -115,9 +115,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         const pdfBytes = await createPdfFromImages(
           [{ bytes: pngBytes, mimeType: 'image/png' }],
           pdfPageSize,
-          project.title || 'Bharat Design'
+          project.title || 'MPR Studio'
         );
-        triggerPdfDownload(pdfBytes, `${project.title || 'bharat-design'}.pdf`);
+        triggerPdfDownload(pdfBytes, `${project.title || 'mpr-studio'}.pdf`);
         setExporting(false);
         return;
       }
@@ -145,17 +145,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             if (format === 'png') {
               const pngUrl = canvas.toDataURL('image/png');
-              triggerDownload(pngUrl, `${project.title || 'bharat-design'}-${targetW}x${targetH}.png`);
+              triggerDownload(pngUrl, `${project.title || 'mpr-studio'}-${targetW}x${targetH}.png`);
             } else {
               const jpegUrl = canvas.toDataURL('image/jpeg', 0.95);
-              triggerDownload(jpegUrl, `${project.title || 'bharat-design'}-${targetW}x${targetH}.jpg`);
+              triggerDownload(jpegUrl, `${project.title || 'mpr-studio'}-${targetW}x${targetH}.jpg`);
             }
           }
         } catch (taintErr: any) {
           console.warn('Canvas export tainted or blocked, using direct SVG fallback:', taintErr);
           const fallbackBlob = new Blob([getSvgString(true)], { type: 'image/svg+xml;charset=utf-8' });
           const fallbackUrl = DOMURL.createObjectURL(fallbackBlob);
-          triggerDownload(fallbackUrl, `${project.title || 'bharat-design'}.svg`);
+          triggerDownload(fallbackUrl, `${project.title || 'mpr-studio'}.svg`);
           DOMURL.revokeObjectURL(fallbackUrl);
         } finally {
           DOMURL.revokeObjectURL(url);
@@ -166,7 +166,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       img.onerror = (e) => {
         console.error('Canvas export error:', e);
         const fallbackUrl = DOMURL.createObjectURL(svgBlob);
-        triggerDownload(fallbackUrl, `${project.title || 'bharat-design'}.svg`);
+        triggerDownload(fallbackUrl, `${project.title || 'mpr-studio'}.svg`);
         DOMURL.revokeObjectURL(fallbackUrl);
         setExporting(false);
       };
@@ -258,7 +258,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               resolve(null);
               return;
             }
-            const safeName = `${(project.title || 'bharat-design').replace(/[^a-zA-Z0-9-_]/g, '-')}.png`;
+            const safeName = `${(project.title || 'mpr-studio').replace(/[^a-zA-Z0-9-_]/g, '-')}.png`;
             resolve(new File([blob], safeName, { type: 'image/png' }));
           }, 'image/png');
         } catch {
@@ -275,9 +275,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const shareText = pickText(lang, {
-    en: `Check out "${project.title || 'Bharat Design'}" created with Bharat Design Studio!`,
-    hi: `भारत डिज़ाइन स्टूडियो से बनाया गया मेरा नया डिज़ाइन "${project.title || 'Bharat Design'}" देखें!`,
-    bn: `Bharat Design Studio দিয়ে তৈরি করা আমার নতুন ডিজাইন "${project.title || 'Bharat Design'}" দেখুন!`,
+    en: `Check out "${project.title || 'MPR Studio'}" created with MPR Studio!`,
+    hi: `एमपीआर स्टूडियो से बनाया गया मेरा नया डिज़ाइन "${project.title || 'एमपीआर स्टूडियो'}" देखें!`,
+    bn: `এম্পিয়ার স্টুডিও দিয়ে তৈরি করা আমার নতুন ডিজাইন "${project.title || 'এম্পিয়ার স্টুডিও'}" দেখুন!`,
   });
   const sharePageUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -288,7 +288,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const file = await renderDesignPngFile();
       if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({
-          title: project.title || 'Bharat Design',
+          title: project.title || 'MPR Studio',
           text: shareText,
           files: [file],
         });
@@ -510,9 +510,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         if (locked) {
                           openPricing(
                             pickText(lang, {
-                              en: 'Activate a Bharat Design Pro subscription for uninterrupted 2x HD and 3x Ultra-HD flex-board exports.',
-                              hi: '2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट जारी रखने के लिए भारत डिज़ाइन प्रो लें।',
-                              bn: '2x HD ও 3x Ultra-HD ফ্লেক্স প্রিন্ট এক্সপোর্ট পেতে প্রো সাবস্ক্রিপশন নিন।',
+                              en: 'Activate an MPR Studio Pro subscription for uninterrupted 2x HD and 3x Ultra-HD flex-board exports.',
+                              hi: '2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट जारी रखने के लिए एमपीआर स्टूडियो प्रो लें।',
+                              bn: '2x HD ও 3x Ultra-HD ফ্লেক্স প্রিন্ট এক্সপোর্ট পেতে এম্পিয়ার স্টুডিও প্রো সাবস্ক্রিপশন নিন।',
                             })
                           );
                           return;

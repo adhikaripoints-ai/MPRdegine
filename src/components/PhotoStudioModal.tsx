@@ -530,9 +530,9 @@ export const PhotoStudioModal: React.FC<PhotoStudioModalProps> = ({
               <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2 truncate">
                 <span>
                   {pickText(lang, {
-                    en: 'Bharat Photo Studio Editor',
-                    hi: 'भारत फ़ोटो स्टूडियो एडिटर',
-                    bn: 'ভারত ফটো স্টুডিও এডিটর',
+                    en: 'MPR Photo Studio Editor',
+                    hi: 'एमपीआर फ़ोटो स्टूडियो एडिटर',
+                    bn: 'এম্পিয়ার ফটো স্টুডিও এডিটর',
                   })}
                 </span>
                 <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">

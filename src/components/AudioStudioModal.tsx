@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
 import { VisualWaveformTrimmer } from './VisualWaveformTrimmer';
+import { TextToAudioPanel } from './TextToAudioPanel';
 import {
   AudioEditSettings,
   DEFAULT_AUDIO_SETTINGS,
@@ -31,6 +32,7 @@ import {
 interface AudioStudioModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialMode?: 'editor' | 'tts';
 }
 
 type AudioTab = 'noise' | 'edit' | 'presets';
@@ -119,12 +121,17 @@ const AUDIO_PRESETS: AudioPreset[] = [
   },
 ];
 
-export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onClose }) => {
+export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({
+  isOpen,
+  onClose,
+  initialMode = 'editor',
+}) => {
   const { lang } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const micMeterCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Audio Buffers & Metadata
+  const [studioMode, setStudioMode] = useState<'editor' | 'tts'>(initialMode);
   const [clipName, setClipName] = useState<string>('voice-recording');
   const [uncroppedBuffer, setUncroppedBuffer] = useState<AudioBuffer | null>(null);
   const [sourceBuffer, setSourceBuffer] = useState<AudioBuffer | null>(null);
@@ -208,13 +215,15 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
     setRecState('idle');
   }, []);
 
-  // Cleanup when modal closes
+  // Sync requested initialMode when modal opens, cleanup when closed
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setStudioMode(initialMode);
+    } else {
       stopPlayback();
       cleanupRecorder();
     }
-  }, [isOpen, stopPlayback, cleanupRecorder]);
+  }, [isOpen, initialMode, stopPlayback, cleanupRecorder]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -340,6 +349,33 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
       );
     }
     e.target.value = '';
+  };
+
+  // Load AI-generated TTS WAV Blob straight into the waveform editor
+  const handleLoadGeneratedTts = async (blob: Blob, title: string) => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const arr = await blob.arrayBuffer();
+      const buf = await decodeAudioToBuffer(arr);
+      loadAudioBuffer(buf, title || 'ai-voice');
+      setStudioMode('editor');
+      setStatusMsg(
+        pickText(lang, {
+          en: `AI audio loaded into editor (${formatAudioTime(buf.duration)}s). Trim, adjust EQ, or export WAV!`,
+          hi: `AI ऑडियो एडिटर में लोड हो गया (${formatAudioTime(buf.duration)}s)। अब ट्रिम, EQ या WAV एक्सपोर्ट करें!`,
+          bn: `AI অডিও এডিটরে লোড হয়েছে (${formatAudioTime(buf.duration)}s)। এখন ট্রিম, EQ বা WAV এক্সপোর্ট করুন!`,
+        })
+      );
+    } catch {
+      setErrorMsg(
+        pickText(lang, {
+          en: 'Could not decode generated TTS audio into waveform editor.',
+          hi: 'जेनरेट किया गया ऑडियो एडिटर में लोड नहीं हो सका।',
+          bn: 'তৈরি হওয়া অডিও এডিটরে লোড করা যায়নি।',
+        })
+      );
+    }
   };
 
   // Start Mic Recording
@@ -689,7 +725,7 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Top Studio Bar */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-950/90 gap-3 shrink-0">
+        <div className="flex flex-wrap items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-950/90 gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-400 to-teal-500 flex items-center justify-center text-slate-950 shadow-md shadow-emerald-500/20 shrink-0">
               <AudioLines className="w-5 h-5" />
@@ -698,17 +734,23 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
               <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2 truncate">
                 <span>
                   {pickText(lang, {
-                    en: 'Bharat Audio Studio',
-                    hi: 'भारत ऑडियो स्टूडियो',
-                    bn: 'ভারত অডিও স্টুডিও',
+                    en: 'MPR Audio Studio',
+                    hi: 'एमपीआर ऑडियो स्टूडियो',
+                    bn: 'এম্পিয়ার অডিও স্টুডিও',
                   })}
                 </span>
-                <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  NOISE CLEAN · VOICE REC · TRIM
+                <span className="hidden md:inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  TEXT TO AUDIO · VOICE REC · NOISE CLEAN
                 </span>
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
-                {sourceBuffer
+                {studioMode === 'tts'
+                  ? pickText(lang, {
+                      en: 'Generate natural Bengali, Hindi & English speech from text',
+                      hi: 'टेक्स्ट से प्राकृतिक हिन्दी, বাংলা व English आवाज़ बनाएँ',
+                      bn: 'লেখা থেকে স্বাভাবিক বাংলা, হিন্দি ও ইংরেজি ভয়েস তৈরি করুন',
+                    })
+                  : sourceBuffer
                   ? `${clipName} · ${formatAudioTime(activeDuration)}s · ${sourceBuffer.sampleRate}Hz`
                   : pickText(lang, {
                       en: 'Record Voice, Remove Background Noise, Trim, EQ & Export Clean WAV',
@@ -719,13 +761,59 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Audio Studio Mode"
+              className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={studioMode === 'editor'}
+                onClick={() => setStudioMode('editor')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  studioMode === 'editor'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {pickText(lang, {
+                  en: 'Rec & Editor',
+                  hi: 'रिकॉर्ड व एडिटर',
+                  bn: 'রেকর্ড ও এডিটর',
+                })}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={studioMode === 'tts'}
+                onClick={() => setStudioMode('tts')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  studioMode === 'tts'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-amber-300 hover:text-amber-200'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {pickText(lang, {
+                    en: 'Text to Audio',
+                    hi: 'टेक्स्ट टू ऑडियो',
+                    bn: 'টেক্সট টু অডিও',
+                  })}
+                </span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <input
@@ -738,6 +826,10 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+          {studioMode === 'tts' ? (
+            <TextToAudioPanel onLoadIntoEditor={handleLoadGeneratedTts} />
+          ) : (
+            <>
           {/* 1. Voice Recorder & Upload Bar */}
           <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1253,6 +1345,8 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({ isOpen, onCl
             <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200">
               {statusMsg}
             </div>
+          )}
+            </>
           )}
         </div>
 

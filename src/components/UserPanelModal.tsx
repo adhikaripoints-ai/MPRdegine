@@ -129,7 +129,7 @@ export const UserPanelModal: React.FC = () => {
       return;
     }
     setBusy(true);
-    const defaultName = name.trim() || firebaseUser?.displayName || 'Bharat User';
+    const defaultName = name.trim() || firebaseUser?.displayName || 'MPR User';
     const res = await completePinRegistration(defaultName, pin);
     setBusy(false);
     if (!res.ok) {

@@ -27,6 +27,9 @@ import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useAuth } from '../contexts/AuthContext';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { BOOTSTRAPPED_ADMIN_EMAIL, db } from '../firebase';
+import { SecurityAlertDoc } from '../types/security';
 
 interface HeaderProps {
   currentMode: DesignMode;
@@ -83,6 +86,64 @@ export const Header: React.FC<HeaderProps> = ({
   } = useAuth();
 
   const needsAction = needsEmailVerification || needsPinRegistration;
+  const isBootstrappedAdmin = Boolean(
+    isAdmin && firebaseUser?.emailVerified && firebaseUser.email === BOOTSTRAPPED_ADMIN_EMAIL
+  );
+  const [openFirestoreAlerts, setOpenFirestoreAlerts] = React.useState<SecurityAlertDoc[]>([]);
+  const [openServerAlertsCount, setOpenServerAlertsCount] = React.useState(0);
+  const [dismissedBannerId, setDismissedBannerId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!isBootstrappedAdmin || !firebaseUser) {
+      setOpenFirestoreAlerts([]);
+      setOpenServerAlertsCount(0);
+      return;
+    }
+
+    const q = query(collection(db, 'security_alerts'), where('status', '==', 'open'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setOpenFirestoreAlerts(snap.docs.map((d) => d.data() as SecurityAlertDoc));
+      },
+      () => {
+        // Ignore transient offline errors in header badge
+      }
+    );
+
+    let cancelled = false;
+    const pollServerEvents = async () => {
+      try {
+        const token = await firebaseUser.getIdToken();
+        const res = await fetch('/api/security/events', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        const openCount = Array.isArray(data?.events)
+          ? data.events.filter((e: any) => e.status === 'open').length
+          : 0;
+        if (!cancelled) setOpenServerAlertsCount(openCount);
+      } catch {
+        // Non-blocking
+      }
+    };
+
+    void pollServerEvents();
+    const timer = window.setInterval(pollServerEvents, 25000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      unsub();
+    };
+  }, [isBootstrappedAdmin, firebaseUser]);
+
+  const totalOpenSecurityAlerts = openFirestoreAlerts.length + openServerAlertsCount;
+  const urgentAlert = openFirestoreAlerts.find(
+    (a) => (a.severity === 'critical' || a.severity === 'high') && a.alertId !== dismissedBannerId
+  );
+
   const trialMm = String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0');
   const trialSs = String(trialSecondsRemaining % 60).padStart(2, '0');
   const trialUrgent = isTrialActive && trialSecondsRemaining <= 60;
@@ -93,6 +154,7 @@ export const Header: React.FC<HeaderProps> = ({
     : pickText(lang, { en: 'Login', hi: 'लॉगिन', bn: 'লগইন' });
 
   return (
+    <>
     <header className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-2.5 sm:py-3 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md sticky top-0 z-40">
       {/* Zone 1: Wordmark + Home button */}
       <div className="flex items-center gap-2 shrink-0">
@@ -111,10 +173,16 @@ export const Header: React.FC<HeaderProps> = ({
           }}
           className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 flex items-center gap-2 hover:opacity-90 transition-opacity"
         >
-          <span className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-xs font-black text-slate-950 shadow-md shadow-amber-500/20">
-            {lang === 'hi' ? 'भा' : lang === 'bn' ? 'ভা' : 'BD'}
+          <span className="min-w-7 px-1.5 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-[11px] font-black text-slate-950 shadow-md shadow-amber-500/20">
+            {lang === 'hi' ? 'एम' : lang === 'bn' ? 'এম' : 'MPR'}
           </span>
-          <span className="hidden sm:inline">Bharat Design</span>
+          <span className="hidden sm:inline">
+            {pickText(lang, {
+              en: 'MPR Studio',
+              hi: 'एमपीआर स्टूडियो',
+              bn: 'এম্পিয়ার স্টুডিও',
+            })}
+          </span>
         </a>
       </div>
 
@@ -316,11 +384,16 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={openAdminPanel}
-            className="px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-rose-500/25"
-            title="Admin Control Panel & Wallet"
+            className="relative px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer bg-rose-500/15 border border-rose-500/40 text-rose-300 hover:bg-rose-500/25"
+            title="Admin Control Panel, Wallet & Security Shield"
           >
-            <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+            <ShieldAlert className={`w-3.5 h-3.5 text-rose-400 ${totalOpenSecurityAlerts > 0 ? 'animate-pulse' : ''}`} />
             <span className="hidden sm:inline">Admin</span>
+            {totalOpenSecurityAlerts > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black leading-4 tabular-nums">
+                {totalOpenSecurityAlerts > 99 ? '99+' : totalOpenSecurityAlerts}
+              </span>
+            )}
           </button>
         )}
 
@@ -360,7 +433,11 @@ export const Header: React.FC<HeaderProps> = ({
           title={
             isTrialActive
               ? `5-Minute Free Trial: ${trialMm}:${trialSs} remaining`
-              : 'Bharat Design Pro'
+              : pickText(lang, {
+                  en: 'MPR Studio Pro',
+                  hi: 'एमपीआर स्टूडियो प्रो',
+                  bn: 'এম্পিয়ার স্টুডিও Pro',
+                })
           }
         >
           {isTrialActive ? (
@@ -392,5 +469,50 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
     </header>
+    {isAdmin && urgentAlert && (
+      <div className="fixed bottom-4 right-4 z-50 max-w-sm p-3.5 rounded-2xl bg-slate-950/95 border border-rose-500/60 shadow-2xl shadow-rose-950/50 backdrop-blur-md text-xs space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2 text-rose-300 font-extrabold">
+            <ShieldAlert className="w-4 h-4 text-rose-400 animate-pulse shrink-0" />
+            <span>
+              {pickText(lang, {
+                en: 'Security Shield Alert',
+                hi: 'सिक्योरिटी शील्ड अलर्ट',
+                bn: 'সিকিউরিটি শিল্ড অ্যালার্ট',
+              })}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissedBannerId(urgentAlert.alertId)}
+            className="text-slate-400 hover:text-white text-[11px] font-bold px-1.5 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="font-bold text-white">{urgentAlert.title}</div>
+        <div className="text-[11px] text-slate-300 line-clamp-2">{urgentAlert.detail}</div>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-[10px] font-mono text-rose-300 truncate">
+            {urgentAlert.actorEmail || urgentAlert.actorUid}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDismissedBannerId(urgentAlert.alertId);
+              openAdminPanel();
+            }}
+            className="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-[11px] whitespace-nowrap cursor-pointer"
+          >
+            {pickText(lang, {
+              en: 'Inspect Alert',
+              hi: 'अलर्ट देखें',
+              bn: 'অ্যালার্ট দেখুন',
+            })}
+          </button>
+        </div>
+      </div>
+    )}
+    </>
   );
 };

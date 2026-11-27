@@ -84,9 +84,9 @@ export const UI_TRANSLATIONS = {
     },
     aiBackdropTitle: { en: 'Generate AI Backdrop', hi: 'AI बैकग्राउंड बनाएँ', bn: 'AI ব্যাকগ্রাউন্ড বানান' },
     aiBackdropDesc: {
-      en: 'Generate high-res backgrounds using Bharat AI Studio.',
-      hi: 'भारत AI स्टूडियो से उच्च-गुणवत्ता वाला बैकग्राउंड बनाएँ।',
-      bn: 'ভারত AI স্টুডিও দিয়ে হাই-রেজোলিউশন ব্যাকগ্রাউন্ড তৈরি করুন।',
+      en: 'Generate high-res backgrounds using MPR AI Studio.',
+      hi: 'एमपीआर AI स्टूडियो से उच्च-गुणवत्ता वाला बैकग्राउंड बनाएँ।',
+      bn: 'এম্পিয়ার AI স্টুডিও দিয়ে হাই-রেজোলিউশন ব্যাকগ্রাউন্ড তৈরি করুন।',
     },
     openAiGenBtn: { en: 'Open AI Image Generator', hi: 'AI इमेज जनरेटर खोलें', bn: 'AI ইमेজ জেনারেটর খুলুন' },
     curatedGradients: { en: 'Curated Gradients', hi: 'क्यूरेटेड ग्रेडिएंट', bn: 'কিউরেটেড গ্রেডিয়েন্ট' },
@@ -132,9 +132,9 @@ export const UI_TRANSLATIONS = {
     sectionTitle: { en: 'Choose What to Create', hi: 'चुनें कि आप क्या बनाना चाहते हैं', bn: 'কী তৈরি করতে চান তা বেছে নিন' },
     photoTitle: { en: '1. AI Photo Generator', hi: '१. AI फ़ोटो जनरेटर', bn: '১. AI ফটো জেনারেটর' },
     photoDesc: {
-      en: 'Generate high-resolution photos & backgrounds from text prompts using Bharat AI Studio.',
-      hi: 'भारत AI स्टूडियो से टेक्स्ट प्रॉम्प्ट द्वारा उच्च-गुणवत्ता फ़ोटो व बैकग्राउंड बनाएँ।',
-      bn: 'ভারত AI স্টুডিও দিয়ে প্রম্পট থেকে হাই-রেজোলিউশন ছবি ও ব্যাকগ্রাউন্ড তৈরি করুন।',
+      en: 'Generate high-resolution photos & backgrounds from text prompts using MPR AI Studio.',
+      hi: 'एमपीआर AI स्टूडियो से टेक्स्ट प्रॉम्प्ट द्वारा उच्च-गुणवत्ता फ़ोटो व बैकग्राउंड बनाएँ।',
+      bn: 'এম্পিয়ার AI স্টুডিও দিয়ে প্রম্পট থেকে হাই-রেজোলিউশন ছবি ও ব্যাকগ্রাউন্ড তৈরি করুন।',
     },
     bannerTitle: { en: '2. Business Banner Maker', hi: '२. बिज़नेस बैनर मेकर', bn: '২. বিজনেস ব্যানার মেকার' },
     bannerDesc: {

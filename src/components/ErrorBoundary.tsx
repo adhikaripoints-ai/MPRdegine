@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component<
               </div>
               <div>
                 <h2 className="text-sm font-bold text-white">Something went wrong</h2>
-                <p className="text-xs text-slate-400">Bharat Design Workspace</p>
+                <p className="text-xs text-slate-400">MPR Studio Workspace</p>
               </div>
             </div>
             <p className="text-xs text-rose-200 bg-slate-950 border border-slate-800 rounded-xl p-3 break-words">

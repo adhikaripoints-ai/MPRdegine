@@ -62,14 +62,14 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
 }) => {
   const { lang } = useLanguage();
   const [entries, setEntries] = useState<SavedDesignEntry[]>([]);
-  const [projectName, setProjectName] = useState(currentProject.title || 'My Bharat Design');
+  const [projectName, setProjectName] = useState(currentProject.title || 'My MPR Studio');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setEntries(readLibrary());
-      setProjectName(currentProject.title || 'My Bharat Design');
+      setProjectName(currentProject.title || 'My MPR Studio');
       setStatusMessage(null);
     }
   }, [isOpen, currentProject.title]);
