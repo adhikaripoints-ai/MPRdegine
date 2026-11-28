@@ -156,6 +156,11 @@ export const onRequest = async (context: {
   for (const [k, v] of Object.entries(SECURITY_RESPONSE_HEADERS)) {
     mutableHeaders.set(k, v);
   }
+  if (lowerPath.startsWith('/api/')) {
+    mutableHeaders.set('X-Robots-Tag', 'noindex, nofollow');
+  } else {
+    mutableHeaders.delete('X-Robots-Tag');
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

@@ -532,5 +532,4 @@ export const SECURITY_RESPONSE_HEADERS: Record<string, string> = {
   'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'X-XSS-Protection': '1; mode=block',
-  'X-Robots-Tag': 'noindex',
 };

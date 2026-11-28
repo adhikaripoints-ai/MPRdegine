@@ -78,6 +78,8 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'screenshot-wide.png',
+          'screenshot-mobile.png',
         ],
         manifest: {
           id: '/',
@@ -85,6 +87,10 @@ export default defineConfig(() => {
           short_name: 'MPR Studio',
           description:
             'MPR Studio (এম্পিয়ার স্টুডিও) - AI & Indic Graphic Design Studio for banners, logos, ads, PDFs, photos & audio.',
+          lang: 'en',
+          dir: 'ltr',
+          categories: ['design', 'graphics', 'productivity', 'business'],
+          prefer_related_applications: false,
           theme_color: '#020617',
           background_color: '#020617',
           display: 'standalone',
@@ -111,12 +117,28 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          screenshots: [
+            {
+              src: 'screenshot-wide.png',
+              sizes: '1280x720',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'MPR Studio Desktop Workspace',
+            },
+            {
+              src: 'screenshot-mobile.png',
+              sizes: '540x960',
+              type: 'image/png',
+              form_factor: 'narrow',
+              label: 'MPR Studio Mobile Design Studio',
+            },
+          ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

@@ -138,6 +138,7 @@ function dataUrlToBuffer(input: string): { buffer: Buffer; mimeType: string } | 
 }
 
 app.use('/api/', (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const ip = normalizeClientIp(
     (req.headers['cf-connecting-ip'] as string) || (req.headers['x-forwarded-for'] as string),
     req.socket.remoteAddress
@@ -1314,6 +1315,45 @@ app.post('/api/security/events/action', async (req, res) => {
     events: listServerSecurityEvents(),
     blockedIps: getBlockedIpsSummary(),
   });
+});
+
+function resolveRequestOrigin(req: express.Request): string {
+  const envUrl = process.env.APP_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+  const protoHeader = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim();
+  const proto = protoHeader || req.protocol || 'https';
+  const host =
+    (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() ||
+    req.get('host') ||
+    'localhost:3000';
+  return `${proto}://${host}`.replace(/\/+$/, '');
+}
+
+app.get('/robots.txt', (req, res) => {
+  const origin = resolveRequestOrigin(req);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.status(200).send(
+    `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`
+  );
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const origin = resolveRequestOrigin(req);
+  const lastmod = new Date().toISOString().split('T')[0];
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.status(200).send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+      `  <url>\n` +
+      `    <loc>${origin}/</loc>\n` +
+      `    <lastmod>${lastmod}</lastmod>\n` +
+      `    <changefreq>weekly</changefreq>\n` +
+      `    <priority>1.0</priority>\n` +
+      `  </url>\n` +
+      `</urlset>\n`
+  );
 });
 
 async function startServer() {
