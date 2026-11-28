@@ -34,7 +34,12 @@ export interface SecurityAlertDoc {
 
 export interface ServerSecurityEvent {
   id: string;
-  category: SecurityAlertCategory | 'rate_limit' | 'malicious_payload' | 'path_probe';
+  category:
+    | SecurityAlertCategory
+    | 'rate_limit'
+    | 'malicious_payload'
+    | 'path_probe'
+    | 'bot_attack';
   severity: SecurityAlertSeverity;
   title: string;
   detail: string;

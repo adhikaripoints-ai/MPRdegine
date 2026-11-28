@@ -3,6 +3,8 @@ import { X, Download, Copy, Check, Crown, Share2, ExternalLink, FileText } from 
 import { DesignProject } from '../types/design';
 import { useLanguage, pickText, UI_TRANSLATIONS } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { useAuth } from '../contexts/AuthContext';
+import { authFetch } from '../utils/authFetch';
 import {
   renderSvgToPngBytes,
   createPdfFromImages,
@@ -27,6 +29,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const { isPro, openPricing } = useSubscription();
+  const { isAdmin } = useAuth();
   const [scale, setScale] = useState<number>(isPro ? 2 : 1); // 1x Free, 2x/3x Pro
   const [format, setFormat] = useState<'png' | 'jpeg' | 'svg' | 'pdf'>('png');
   const [pdfPageSize, setPdfPageSize] = useState<PdfPagePreset>('match');
@@ -99,7 +102,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         const svgString = getSvgString(true);
         const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(blob);
-        triggerDownload(url, `${project.title || 'bharat-design'}.svg`);
+        triggerDownload(url, `${project.title || 'mpr-studio'}.svg`);
         URL.revokeObjectURL(url);
         setExporting(false);
         return;
@@ -131,7 +134,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const img = new Image();
       img.crossOrigin = 'anonymous';
 
-      img.onload = () => {
+      img.onload = async () => {
         try {
           const canvas = document.createElement('canvas');
           canvas.width = targetW;
@@ -143,13 +146,37 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, targetW, targetH);
 
-            if (format === 'png') {
-              const pngUrl = canvas.toDataURL('image/png');
-              triggerDownload(pngUrl, `${project.title || 'mpr-studio'}-${targetW}x${targetH}.png`);
-            } else {
-              const jpegUrl = canvas.toDataURL('image/jpeg', 0.95);
-              triggerDownload(jpegUrl, `${project.title || 'mpr-studio'}-${targetW}x${targetH}.jpg`);
+            const ext = format === 'png' ? 'png' : 'jpg';
+            const filename = `${project.title || 'mpr-studio'}-${targetW}x${targetH}.${ext}`;
+            const rawDataUrl =
+              format === 'png'
+                ? canvas.toDataURL('image/png')
+                : canvas.toDataURL('image/jpeg', 0.95);
+
+            let finalDownloadUrl = rawDataUrl;
+            try {
+              const wmRes = await authFetch('/api/media/watermark-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  imageData: rawDataUrl,
+                  format,
+                  filename,
+                  watermarkText: 'MPR Studio',
+                  subtleOnly: isPro || isAdmin,
+                }),
+              });
+              if (wmRes.ok) {
+                const wmJson = await wmRes.json().catch(() => null);
+                if (wmJson?.imageUrl) {
+                  finalDownloadUrl = wmJson.imageUrl;
+                }
+              }
+            } catch {
+              // Edge / offline fallback uses clean canvas data URL
             }
+
+            triggerDownload(finalDownloadUrl, filename);
           }
         } catch (taintErr: any) {
           console.warn('Canvas export tainted or blocked, using direct SVG fallback:', taintErr);

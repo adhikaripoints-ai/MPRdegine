@@ -627,6 +627,85 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CloudProject": {
+      "title": "CloudProject",
+      "description": "User-owned design canvas project saved natively in Firestore for cross-device editing",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "Unique project identifier",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["text-to-image", "banner", "logo", "advertisement", "icard", "certificate"],
+          "description": "Studio design mode"
+        },
+        "width": {
+          "type": "number",
+          "description": "Canvas width in pixels (64 to 8000)"
+        },
+        "height": {
+          "type": "number",
+          "description": "Canvas height in pixels (64 to 8000)"
+        },
+        "layerCount": {
+          "type": "number",
+          "description": "Number of layers in the project (0 to 80)"
+        },
+        "selectedLayerId": {
+          "type": "string",
+          "description": "Active selected layer ID or empty string",
+          "maxLength": 128
+        },
+        "background": {
+          "type": "object",
+          "description": "Native canvas background configuration map"
+        },
+        "layers": {
+          "type": "array",
+          "description": "Native array of design layer objects (up to 80 layers)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud project was first saved"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud project was last updated"
+        }
+      },
+      "required": [
+        "projectId",
+        "userId",
+        "title",
+        "mode",
+        "width",
+        "height",
+        "layerCount",
+        "selectedLayerId",
+        "background",
+        "layers",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -665,6 +744,10 @@
     "/security_alerts/{alertId}": {
       "schema": { "$ref": "#/entities/SecurityAlert" },
       "description": "Admin-only real-time intrusion, permission violation, and tamper alerts"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CloudProject" },
+      "description": "User-owned saved canvas projects synced natively across sessions and devices"
     }
   }
 }

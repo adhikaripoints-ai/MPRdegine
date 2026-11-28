@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Shield, Palette, Check, RefreshCw } from 'lucide-react';
 import { DesignProject, DesignLayer, AppLanguage } from '../types/design';
 import { useLanguage, pickText, UI_TRANSLATIONS } from '../i18n/LanguageContext';
+import { authFetch } from '../utils/authFetch';
 
 interface LogoWizardModalProps {
   isOpen: boolean;
@@ -113,7 +114,7 @@ export const LogoWizardModal: React.FC<LogoWizardModalProps> = ({
       setAiError(null);
       try {
         const prompt = `Minimalist vector mascot logo emblem for "${englishName || brandName}", clean lines, gold and amber colors, dark background, flat vector graphic, professional brand insignia, 8k resolution`;
-        const res = await fetch('/api/generate-image', {
+        const res = await authFetch('/api/generate-image', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

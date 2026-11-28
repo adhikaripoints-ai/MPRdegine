@@ -7,8 +7,10 @@ import {
   registerIpStrike,
   verifyAdminAuthorizationHeader,
 } from '../../../shared/securityGuard';
+import { resolveTurnstileConfig } from '../../../shared/turnstile';
+import { resolveSignedStorageConfig } from '../../../shared/signedStorage';
 
-export const onRequestGet = async ({ request }: CloudflarePagesContext) => {
+export const onRequestGet = async ({ request, env }: CloudflarePagesContext) => {
   const authCheck = await verifyAdminAuthorizationHeader(request.headers.get('authorization'));
   if (!authCheck.ok) {
     const ip = normalizeClientIp(
@@ -35,9 +37,24 @@ export const onRequestGet = async ({ request }: CloudflarePagesContext) => {
     );
   }
 
+  const turnstile = resolveTurnstileConfig(env as Record<string, unknown>);
+  const storageCfg = resolveSignedStorageConfig(env as Record<string, unknown>);
+
   return jsonResponse({
     success: true,
     events: listServerSecurityEvents(),
     blockedIps: getBlockedIpsSummary(),
+    securityStack: {
+      wafAndRateLimit: true,
+      turnstileEnabled: turnstile.enabled,
+      firebaseAuthEnforced: true,
+      signedStorageMode: storageCfg.mode,
+      signedStorageExternal: storageCfg.configuredExternal,
+      jsObfuscatorEnabled: true,
+      watermarkEngines: {
+        sharpReady: false,
+        ffmpegReady: false,
+      },
+    },
   });
 };

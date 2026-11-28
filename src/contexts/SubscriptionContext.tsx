@@ -304,54 +304,107 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, []);
 
-  // Real-time listener for Admin-managed Custom Plans and Plan Display Mode
+  // Load Admin-managed Custom Plans and Plan Display Mode after authReady;
+  // use unary reads for public guests and live watch streams only when signed-in or viewing pricing.
   useEffect(() => {
+    if (!authReady) return;
+    let cancelled = false;
+
     const activePlansQuery = query(
       collection(db, 'custom_plans'),
       where('active', '==', true)
     );
+    const modeDocRef = doc(db, 'site_settings', 'plans_config');
+
+    const applyPlansSnap = (docs: any[]) => {
+      const items = docs
+        .map((d) => d.data() as CustomPlanRecord)
+        .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
+      setCustomPlans(items);
+      setLoadingCustomPlans(false);
+    };
+
+    const applyModeData = (data: PlanConfigSettingRecord | undefined) => {
+      if (
+        data &&
+        (data.mode === 'hybrid' || data.mode === 'custom_only' || data.mode === 'default_only')
+      ) {
+        setPlanMode(data.mode);
+      } else {
+        setPlanMode('hybrid');
+      }
+    };
+
+    const isTransientUnavailable = (err: unknown): boolean => {
+      const code = (err as { code?: string })?.code || '';
+      const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      return (
+        code === 'unavailable' ||
+        msg.includes('unavailable') ||
+        msg.includes('offline') ||
+        msg.includes('network')
+      );
+    };
+
+    const shouldUseLiveListeners = Boolean(
+      (firebaseUser && firebaseUser.emailVerified) || isPricingOpen
+    );
+
+    if (!shouldUseLiveListeners) {
+      void Promise.all([
+        import('firebase/firestore').then(({ getDocs }) => getDocs(activePlansQuery)),
+        import('firebase/firestore').then(({ getDoc }) => getDoc(modeDocRef)),
+      ])
+        .then(([plansSnap, modeSnap]) => {
+          if (cancelled) return;
+          applyPlansSnap(plansSnap.docs);
+          applyModeData(modeSnap.exists() ? (modeSnap.data() as PlanConfigSettingRecord) : undefined);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          setLoadingCustomPlans(false);
+          if (!isTransientUnavailable(error)) {
+            handleFirestoreError(error, OperationType.LIST, 'custom_plans');
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const unsubPlans = onSnapshot(
       activePlansQuery,
       (snap) => {
-        const items = snap.docs
-          .map((d) => d.data() as CustomPlanRecord)
-          .sort((a, b) => (a.sortOrder ?? 100) - (b.sortOrder ?? 100));
-        setCustomPlans(items);
-        setLoadingCustomPlans(false);
+        if (!cancelled) applyPlansSnap(snap.docs);
       },
       (error) => {
         setLoadingCustomPlans(false);
-        handleFirestoreError(error, OperationType.LIST, 'custom_plans');
+        if (!isTransientUnavailable(error)) {
+          handleFirestoreError(error, OperationType.LIST, 'custom_plans');
+        }
       }
     );
 
     const unsubMode = onSnapshot(
-      doc(db, 'site_settings', 'plans_config'),
+      modeDocRef,
       (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as PlanConfigSettingRecord;
-          if (
-            data.mode === 'hybrid' ||
-            data.mode === 'custom_only' ||
-            data.mode === 'default_only'
-          ) {
-            setPlanMode(data.mode);
-            return;
-          }
+        if (!cancelled) {
+          applyModeData(snap.exists() ? (snap.data() as PlanConfigSettingRecord) : undefined);
         }
-        setPlanMode('hybrid');
       },
       (error) => {
-        handleFirestoreError(error, OperationType.GET, 'site_settings/plans_config');
+        if (!isTransientUnavailable(error)) {
+          handleFirestoreError(error, OperationType.GET, 'site_settings/plans_config');
+        }
       }
     );
 
     return () => {
+      cancelled = true;
       unsubPlans();
       unsubMode();
     };
-  }, []);
+  }, [authReady, firebaseUser, isPricingOpen]);
 
   const plans = useMemo<SubscriptionPlan[]>(() => {
     const mappedCustom = customPlans.map(customPlanToSubscriptionPlan);

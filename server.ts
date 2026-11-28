@@ -18,6 +18,7 @@ import {
   SECURITY_RESPONSE_HEADERS,
   applyServerSecurityAction,
   getBlockedIpsSummary,
+  inspectBotAndScannerSignals,
   inspectSecurityPayload,
   isIpBlocked,
   listServerSecurityEvents,
@@ -25,7 +26,21 @@ import {
   recordServerSecurityEvent,
   registerIpStrike,
   verifyAdminAuthorizationHeader,
+  verifyAuthenticatedApiUser,
 } from './shared/securityGuard';
+import { resolveTurnstileConfig, verifyTurnstileToken } from './shared/turnstile';
+import {
+  protectAndSignGeneratedMedia,
+  readVaultEntry,
+  resolveMediaSigningSecret,
+  resolveSignedStorageConfig,
+  verifySignedVaultDownloadToken,
+} from './shared/signedStorage';
+import {
+  applyFfmpegAudioWatermark,
+  applySharpImageWatermark,
+  probeMediaWatermarkCapabilities,
+} from './server/mediaWatermark';
 
 dotenv.config();
 
@@ -96,20 +111,43 @@ app.use((req, res, next) => {
   next();
 });
 
-// Progressive rate limiter, IP shield & payload threat detector on /api/*
-const requestCounts = new Map<string, { count: number; resetTime: number; alertedWindow?: boolean }>();
+// Progressive rate limiter, bot WAF & payload threat detector on /api/*
+const requestCounts = new Map<string, { count: number; heavyCount: number; resetTime: number; alertedWindow?: boolean }>();
 const reportRateCounts = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
-const MAX_REQUESTS_PER_MINUTE = 45;
+const MAX_REQUESTS_PER_MINUTE = 60;
+const MAX_HEAVY_API_PER_MINUTE = 18;
 const MAX_SECURITY_REPORTS_PER_MINUTE = 12;
 
+function dataUrlToBuffer(input: string): { buffer: Buffer; mimeType: string } | null {
+  const trimmed = (input || '').trim();
+  const dataMatch = /^data:([a-zA-Z0-9/+.-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(trimmed);
+  if (dataMatch) {
+    return {
+      mimeType: dataMatch[1],
+      buffer: Buffer.from(dataMatch[2].replace(/\s+/g, ''), 'base64'),
+    };
+  }
+  if (/^[A-Za-z0-9+/=\s]{64,}$/.test(trimmed)) {
+    return {
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(trimmed.replace(/\s+/g, ''), 'base64'),
+    };
+  }
+  return null;
+}
+
 app.use('/api/', (req, res, next) => {
-  const ip = normalizeClientIp(req.headers['x-forwarded-for'] as string, req.socket.remoteAddress);
+  const ip = normalizeClientIp(
+    (req.headers['cf-connecting-ip'] as string) || (req.headers['x-forwarded-for'] as string),
+    req.socket.remoteAddress
+  );
   const now = Date.now();
 
   // 1. Check active temporary IP block
   const blockStatus = isIpBlocked(ip);
   if (blockStatus.blocked) {
+    res.setHeader('Retry-After', String(blockStatus.retryAfterSec));
     return res.status(403).json({
       success: false,
       code: 'IP_TEMPORARILY_BLOCKED',
@@ -117,7 +155,33 @@ app.use('/api/', (req, res, next) => {
     });
   }
 
-  // 2. Inspect URL query & request body for XSS / prototype pollution / NoSQL / traversal attacks
+  // 2. Inspect automated scanner / bot signatures & Cloudflare Threat Score
+  const botCheck = inspectBotAndScannerSignals({
+    userAgent: req.headers['user-agent'],
+    cfThreatScore: req.headers['cf-threat-score'] as string | undefined,
+    method: req.method,
+    path: req.originalUrl,
+  });
+  if (!botCheck.safe) {
+    registerIpStrike(ip, true);
+    recordServerSecurityEvent({
+      category: botCheck.category || 'bot_attack',
+      severity: botCheck.severity || 'critical',
+      title: 'Automated Bot / DDoS Scanner Blocked',
+      detail: botCheck.reason || 'Suspicious bot signature blocked at WAF.',
+      ip,
+      path: req.originalUrl,
+      method: req.method,
+      blocked: true,
+    });
+    return res.status(403).json({
+      success: false,
+      code: 'BOT_ATTACK_BLOCKED',
+      error: 'Request blocked by MPR Studio WAF & Bot Shield.',
+    });
+  }
+
+  // 3. Inspect URL query & request body for XSS / prototype pollution / NoSQL / traversal attacks
   const urlCheck = inspectSecurityPayload(req.originalUrl);
   const queryCheck = inspectSecurityPayload(req.query);
   const bodyCheck = inspectSecurityPayload(req.body);
@@ -143,14 +207,28 @@ app.use('/api/', (req, res, next) => {
     });
   }
 
-  // 3. Enforce per-IP rate limiting
-  const entry = requestCounts.get(ip);
+  // 4. Enforce per-IP sliding-window rate limiting (global + heavy generation endpoints)
+  const isHeavyRoute =
+    req.path.startsWith('/generate-image') ||
+    req.path.startsWith('/text-to-audio') ||
+    req.path.startsWith('/media/watermark');
+
+  let entry = requestCounts.get(ip);
   if (!entry || now > entry.resetTime) {
-    requestCounts.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW, alertedWindow: false });
-    return next();
+    entry = { count: 0, heavyCount: 0, resetTime: now + RATE_LIMIT_WINDOW, alertedWindow: false };
+    requestCounts.set(ip, entry);
   }
 
-  if (entry.count >= MAX_REQUESTS_PER_MINUTE) {
+  const limit = isHeavyRoute ? MAX_HEAVY_API_PER_MINUTE : MAX_REQUESTS_PER_MINUTE;
+  const currentCount = isHeavyRoute ? entry.heavyCount : entry.count;
+
+  res.setHeader('X-RateLimit-Limit', String(limit));
+  res.setHeader('X-RateLimit-Remaining', String(Math.max(0, limit - currentCount - 1)));
+  res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetTime / 1000)));
+
+  if (currentCount >= limit) {
+    const retryAfterSec = Math.max(1, Math.ceil((entry.resetTime - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
     if (!entry.alertedWindow) {
       entry.alertedWindow = true;
       registerIpStrike(ip, false);
@@ -158,7 +236,7 @@ app.use('/api/', (req, res, next) => {
         category: 'rate_limit',
         severity: 'medium',
         title: 'API Rate-Limit Flood Detected',
-        detail: `IP exceeded ${MAX_REQUESTS_PER_MINUTE} requests/min on ${req.path}`,
+        detail: `IP exceeded ${limit} requests/min on ${req.path}`,
         ip,
         path: req.originalUrl,
         method: req.method,
@@ -173,6 +251,7 @@ app.use('/api/', (req, res, next) => {
   }
 
   entry.count += 1;
+  if (isHeavyRoute) entry.heavyCount += 1;
   next();
 });
 
@@ -193,10 +272,24 @@ if (process.env.GEMINI_API_KEY) {
   }
 }
 
-// Config endpoint: returns provider configuration status WITHOUT leaking secrets
-app.get('/api/config', (_req, res) => {
+// Config endpoint: returns provider & security stack status WITHOUT leaking secrets
+app.get('/api/config', async (_req, res) => {
+  const turnstile = resolveTurnstileConfig(process.env);
+  const storageCfg = resolveSignedStorageConfig(process.env);
+  const watermarkEngines = await probeMediaWatermarkCapabilities();
+
   res.json({
     status: 'ok',
+    turnstile,
+    securityStack: {
+      wafAndRateLimit: true,
+      turnstileEnabled: turnstile.enabled,
+      firebaseAuthEnforced: true,
+      signedStorageMode: storageCfg.mode,
+      signedStorageExternal: storageCfg.configuredExternal,
+      jsObfuscatorEnabled: true,
+      watermarkEngines,
+    },
     providers: {
       cloudflareAi: {
         name: 'Cloudflare Workers AI (FLUX.1 Schnell)',
@@ -245,7 +338,43 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-app.get('/api/business-analytics', (req, res) => {
+app.post('/api/security/verify-turnstile', async (req, res) => {
+  const ip = normalizeClientIp(
+    (req.headers['cf-connecting-ip'] as string) || (req.headers['x-forwarded-for'] as string),
+    req.socket.remoteAddress
+  );
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  const result = await verifyTurnstileToken({ token, remoteIp: ip, env: process.env });
+  if (!result.ok) {
+    registerIpStrike(ip, false);
+    recordServerSecurityEvent({
+      category: 'bot_attack',
+      severity: 'high',
+      title: 'Cloudflare Turnstile Challenge Failed',
+      detail: result.error || 'Bot verification challenge failed.',
+      ip,
+      path: req.originalUrl,
+      method: req.method,
+      blocked: true,
+    });
+    return res.status(403).json({
+      success: false,
+      code: 'TURNSTILE_FAILED',
+      error: result.error || 'Cloudflare Turnstile verification failed.',
+    });
+  }
+  return res.json({ success: true, bypassed: Boolean(result.bypassed) });
+});
+
+app.get('/api/business-analytics', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
   const rawRange = typeof req.query.range === 'string' ? req.query.range : '7d';
   const payload = getMockBusinessAnalytics(rawRange);
   return res.json({
@@ -255,19 +384,57 @@ app.get('/api/business-analytics', (req, res) => {
 });
 
 app.post('/api/text-to-audio', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok || !authCheck.uid) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
+
   const result = await handleTextToAudio(req.body || {}, process.env.GEMINI_API_KEY);
+  if (result.status === 200 && result.body?.success && typeof result.body.audioBase64 === 'string') {
+    const rawBuf = Buffer.from(result.body.audioBase64, 'base64');
+    const wm = await applyFfmpegAudioWatermark(rawBuf, {
+      inputFormat: 'wav',
+      audibleChime: req.body?.watermark !== false,
+      creatorLabel: 'MPR Studio',
+    });
+    const signed = await protectAndSignGeneratedMedia({
+      bytes: new Uint8Array(wm.buffer),
+      mimeType: wm.mimeType,
+      filename: `mpr-voice-${Date.now()}.wav`,
+      ownerUid: authCheck.uid,
+      env: process.env,
+    });
+    return res.status(200).json({
+      ...result.body,
+      audioBase64: wm.buffer.toString('base64'),
+      mimeType: wm.mimeType,
+      watermarked: wm.watermarked,
+      watermarkEngine: wm.engine,
+      signedUrl: signed.signedUrl,
+      storageMode: signed.storageMode,
+      expiresInSec: signed.expiresInSec,
+    });
+  }
   return res.status(result.status).json(result.body);
 });
 
 /**
- * Universal Multi-Provider Image Generation API:
- * Supports:
- *  1. 'pollinations' (Default, free open-source FLUX.1 & SDXL)
- *  2. 'openai' (DALL-E-3 via OPENAI_API_KEY)
- *  3. 'huggingface' (FLUX.1 via HF_TOKEN)
- *  4. 'auto' (Chooses best available configured provider, falling back to free Pollinations)
+ * Universal Multi-Provider Image Generation API (Firebase Token Auth + Sharp Watermark + Signed URL)
  */
 app.post('/api/generate-image', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok || !authCheck.uid) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
+
   const {
     prompt,
     width = 1024,
@@ -275,6 +442,7 @@ app.post('/api/generate-image', async (req, res) => {
     provider = 'auto', // 'auto' | 'pollinations' | 'openai' | 'huggingface'
     model = 'flux', // 'flux' | 'flux-realism' | 'turbo' | 'dall-e-3'
     seed,
+    watermark = true,
   } = req.body;
 
   if (!prompt || typeof prompt !== 'string' || prompt.trim().length === 0) {
@@ -283,6 +451,47 @@ app.post('/api/generate-image', async (req, res) => {
       error: 'Please provide a valid prompt for image generation.',
     });
   }
+
+  const sendProtectedImage = async (payload: {
+    imageUrl: string;
+    provider: string;
+    modelUsed: string;
+    dimensions: { width: number; height: number };
+    seed: number;
+  }) => {
+    const parsed = dataUrlToBuffer(payload.imageUrl);
+    if (!parsed) {
+      return res.json({ success: true, ...payload });
+    }
+    try {
+      const wmResult = await applySharpImageWatermark(parsed.buffer, {
+        watermarkText: 'MPR Studio',
+        subtleOnly: watermark === false,
+      });
+      const signed = await protectAndSignGeneratedMedia({
+        bytes: new Uint8Array(wmResult.buffer),
+        mimeType: wmResult.mimeType,
+        filename: `mpr-ai-${Date.now()}.png`,
+        ownerUid: authCheck.uid!,
+        env: process.env,
+      });
+      return res.json({
+        success: true,
+        imageUrl: `data:${wmResult.mimeType};base64,${wmResult.buffer.toString('base64')}`,
+        provider: payload.provider,
+        modelUsed: payload.modelUsed,
+        dimensions: payload.dimensions,
+        seed: payload.seed,
+        watermarked: true,
+        watermarkEngine: wmResult.engine,
+        signedUrl: signed.signedUrl,
+        storageMode: signed.storageMode,
+        expiresInSec: signed.expiresInSec,
+      });
+    } catch {
+      return res.json({ success: true, ...payload });
+    }
+  };
 
   const cleanPrompt = prompt.trim();
   const currentSeed = seed || Math.floor(Math.random() * 1000000);
@@ -358,8 +567,7 @@ app.post('/api/generate-image', async (req, res) => {
         throw new Error('OpenAI response did not contain image data.');
       }
 
-      return res.json({
-        success: true,
+      return await sendProtectedImage({
         imageUrl: `data:image/png;base64,${b64}`,
         provider: 'OpenAI',
         modelUsed: model === 'dall-e-2' ? 'dall-e-2' : 'dall-e-3',
@@ -537,8 +745,7 @@ app.post('/api/generate-image', async (req, res) => {
 
     const hfResult = await runServerHuggingFace(hfToken);
     if (hfResult.ok) {
-      return res.json({
-        success: true,
+      return await sendProtectedImage({
         imageUrl: hfResult.imageUrl,
         provider: 'Hugging Face Router',
         modelUsed: hfResult.modelUsed,
@@ -585,8 +792,7 @@ app.post('/api/generate-image', async (req, res) => {
         if (contentType.startsWith('image/')) {
           const arrayBuffer = await response.arrayBuffer();
           if (arrayBuffer && arrayBuffer.byteLength >= 500) {
-            return res.json({
-              success: true,
+            return await sendProtectedImage({
               imageUrl: `data:${contentType};base64,${Buffer.from(arrayBuffer).toString('base64')}`,
               provider: pollinationsKey ? 'Pollinations.ai (FLUX.1)' : 'Pollinations.ai (Free Open-Source)',
               modelUsed: `FLUX.1 (${pollinationsModel})`,
@@ -660,8 +866,7 @@ app.post('/api/generate-image', async (req, res) => {
           if (!imgRes.ok) throw new Error('Failed to fetch AI Horde image.');
           const imgBuf = await imgRes.arrayBuffer();
           const imgType = imgRes.headers.get('content-type') || 'image/webp';
-          return res.json({
-            success: true,
+          return await sendProtectedImage({
             imageUrl: `data:${imgType};base64,${Buffer.from(imgBuf).toString('base64')}`,
             provider: 'AI Horde Community (100% Free)',
             modelUsed: stData.generations[0].model || 'Community SDXL/SD',
@@ -669,8 +874,7 @@ app.post('/api/generate-image', async (req, res) => {
             seed: currentSeed,
           });
         }
-        return res.json({
-          success: true,
+        return await sendProtectedImage({
           imageUrl: genImg.startsWith('data:') ? genImg : `data:image/webp;base64,${genImg}`,
           provider: 'AI Horde Community (100% Free)',
           modelUsed: stData.generations[0].model || 'Community SDXL/SD',
@@ -703,6 +907,14 @@ app.post('/api/generate-image', async (req, res) => {
  * Intelligent Trilingual (English / Hindi / Bengali) business copy assistant
  */
 app.post('/api/suggest-copy', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
   const { businessType, language = 'en', festivalOrTopic = '' } = req.body;
   const targetLang: CopyLanguage =
     language === 'hi' ? 'hi' : language === 'bn' ? 'bn' : 'en';
@@ -818,6 +1030,168 @@ app.get('/api/razorpay/callback', async (req, res) => {
 });
 
 /**
+ * Server-Side Media Watermarking (Sharp + FFmpeg) & Signed URL Vault (R2 / S3 / HMAC)
+ */
+app.post('/api/media/watermark-image', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok || !authCheck.uid) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
+
+  const parsed = dataUrlToBuffer(typeof req.body?.imageData === 'string' ? req.body.imageData : '');
+  if (!parsed || parsed.buffer.length < 32) {
+    return res.status(400).json({ success: false, error: 'Valid imageData base64 payload is required.' });
+  }
+
+  try {
+    const format = req.body?.format === 'jpeg' ? 'jpeg' : req.body?.format === 'webp' ? 'webp' : 'png';
+    const wm = await applySharpImageWatermark(parsed.buffer, {
+      watermarkText: typeof req.body?.watermarkText === 'string' ? req.body.watermarkText : 'MPR Studio',
+      format,
+      subtleOnly: Boolean(req.body?.subtleOnly),
+    });
+    const signed = await protectAndSignGeneratedMedia({
+      bytes: new Uint8Array(wm.buffer),
+      mimeType: wm.mimeType,
+      filename: typeof req.body?.filename === 'string' ? req.body.filename : `mpr-export.${format === 'jpeg' ? 'jpg' : format}`,
+      ownerUid: authCheck.uid,
+      env: process.env,
+    });
+    return res.json({
+      success: true,
+      imageUrl: `data:${wm.mimeType};base64,${wm.buffer.toString('base64')}`,
+      signedUrl: signed.signedUrl,
+      storageMode: signed.storageMode,
+      expiresInSec: signed.expiresInSec,
+      watermarkEngine: wm.engine,
+    });
+  } catch {
+    return res.status(422).json({ success: false, error: 'Could not process image with Sharp watermark engine.' });
+  }
+});
+
+app.post('/api/media/watermark-audio', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok || !authCheck.uid) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
+
+  const parsed = dataUrlToBuffer(typeof req.body?.audioData === 'string' ? req.body.audioData : '');
+  if (!parsed || parsed.buffer.length < 128) {
+    return res.status(400).json({ success: false, error: 'Valid audioData base64 payload is required.' });
+  }
+
+  const wm = await applyFfmpegAudioWatermark(parsed.buffer, {
+    inputFormat: parsed.mimeType.includes('mpeg') ? 'mp3' : 'wav',
+    audibleChime: req.body?.audibleChime !== false,
+    creatorLabel: typeof req.body?.creatorLabel === 'string' ? req.body.creatorLabel : 'MPR Studio',
+  });
+  const signed = await protectAndSignGeneratedMedia({
+    bytes: new Uint8Array(wm.buffer),
+    mimeType: wm.mimeType,
+    filename: typeof req.body?.filename === 'string' ? req.body.filename : 'mpr-audio-studio.wav',
+    ownerUid: authCheck.uid,
+    env: process.env,
+  });
+
+  return res.json({
+    success: true,
+    audioBase64: wm.buffer.toString('base64'),
+    mimeType: wm.mimeType,
+    watermarked: wm.watermarked,
+    watermarkEngine: wm.engine,
+    signedUrl: signed.signedUrl,
+    storageMode: signed.storageMode,
+    expiresInSec: signed.expiresInSec,
+  });
+});
+
+app.post('/api/media/sign', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok || !authCheck.uid) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
+
+  const parsed = dataUrlToBuffer(typeof req.body?.data === 'string' ? req.body.data : '');
+  if (!parsed || parsed.buffer.length < 16) {
+    return res.status(400).json({ success: false, error: 'Valid media payload is required.' });
+  }
+
+  const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : parsed.mimeType;
+  const filename = typeof req.body?.filename === 'string' ? req.body.filename : 'mpr-file.bin';
+  const signed = await protectAndSignGeneratedMedia({
+    bytes: new Uint8Array(parsed.buffer),
+    mimeType,
+    filename,
+    ownerUid: authCheck.uid,
+    env: process.env,
+  });
+
+  return res.json({
+    success: true,
+    signedUrl: signed.signedUrl,
+    storageMode: signed.storageMode,
+    expiresInSec: signed.expiresInSec,
+  });
+});
+
+app.get('/api/media/download', async (req, res) => {
+  const ip = normalizeClientIp(
+    (req.headers['cf-connecting-ip'] as string) || (req.headers['x-forwarded-for'] as string),
+    req.socket.remoteAddress
+  );
+  const token = typeof req.query.token === 'string' ? req.query.token : '';
+  const secret = resolveMediaSigningSecret(process.env);
+  const verified = await verifySignedVaultDownloadToken(token, secret);
+
+  if (!verified) {
+    registerIpStrike(ip, false);
+    recordServerSecurityEvent({
+      category: 'tamper_attempt',
+      severity: 'medium',
+      title: 'Expired or Forged Signed Media Link Blocked',
+      detail: 'Blocked unauthorized direct access attempt to signed media endpoint.',
+      ip,
+      path: req.originalUrl,
+      method: req.method,
+      blocked: true,
+    });
+    return res.status(403).json({
+      success: false,
+      code: 'SIGNED_URL_INVALID_OR_EXPIRED',
+      error: 'This signed download link has expired or is invalid.',
+    });
+  }
+
+  const entry = readVaultEntry(verified.assetId);
+  if (!entry) {
+    return res.status(404).json({
+      success: false,
+      code: 'MEDIA_EXPIRED',
+      error: 'Protected file expired from server vault. Please export again.',
+    });
+  }
+
+  res.setHeader('Content-Type', entry.mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${entry.filename}"`);
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  return res.status(200).send(Buffer.from(entry.bytes));
+});
+
+/**
  * Security Shield Telemetry & Admin Intrusion Command Center API
  */
 app.post('/api/security/report', (req, res) => {
@@ -901,10 +1275,23 @@ app.get('/api/security/events', async (req, res) => {
     });
   }
 
+  const turnstile = resolveTurnstileConfig(process.env);
+  const storageCfg = resolveSignedStorageConfig(process.env);
+  const watermarkEngines = await probeMediaWatermarkCapabilities();
+
   return res.json({
     success: true,
     events: listServerSecurityEvents(),
     blockedIps: getBlockedIpsSummary(),
+    securityStack: {
+      wafAndRateLimit: true,
+      turnstileEnabled: turnstile.enabled,
+      firebaseAuthEnforced: true,
+      signedStorageMode: storageCfg.mode,
+      signedStorageExternal: storageCfg.configuredExternal,
+      jsObfuscatorEnabled: true,
+      watermarkEngines,
+    },
   });
 });
 
@@ -936,6 +1323,8 @@ async function startServer() {
     const vitePromise = createViteServer({
       server: {
         middlewareMode: true,
+        ws: { server: httpServer },
+        allowedHosts: true,
         hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
       },
       appType: 'spa',

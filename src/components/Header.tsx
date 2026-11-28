@@ -30,6 +30,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { BOOTSTRAPPED_ADMIN_EMAIL, db } from '../firebase';
 import { SecurityAlertDoc } from '../types/security';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   currentMode: DesignMode;
@@ -349,6 +350,8 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           ))}
         </div>
+
+        <PWAInstallButton variant="header" />
 
         {onOpenSavedProjects && (
           <button

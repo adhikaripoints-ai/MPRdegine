@@ -124,6 +124,49 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidCloudProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'userId', 'title', 'mode', 'width', 'height',
+          'layerCount', 'selectedLayerId', 'background', 'layers',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'userId', 'title', 'mode', 'width', 'height',
+          'layerCount', 'selectedLayerId', 'background', 'layers',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.projectId) && data.projectId == projectId &&
+        isValidId(data.userId) && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.mode in ['text-to-image', 'banner', 'logo', 'advertisement', 'icard', 'certificate'] &&
+        data.width is number && data.width >= 64 && data.width <= 8000 &&
+        data.height is number && data.height >= 64 && data.height <= 8000 &&
+        data.layerCount is number && data.layerCount >= 0 && data.layerCount <= 80 &&
+        data.selectedLayerId is string && data.selectedLayerId.size() <= 128 &&
+        data.background is map &&
+        data.background.keys().hasAll(['type', 'color', 'gradient', 'imageUrl', 'scrimOpacity', 'scrimColor', 'blur']) &&
+        data.background.keys().hasOnly(['type', 'color', 'gradient', 'imageUrl', 'scrimOpacity', 'scrimColor', 'blur']) &&
+        data.background.type in ['ai-image', 'template', 'solid', 'gradient', 'user-upload'] &&
+        data.background.color is string && data.background.color.size() <= 40 &&
+        data.background.gradient is string && data.background.gradient.size() <= 300 &&
+        data.background.imageUrl is string && data.background.imageUrl.size() <= 400000 &&
+        data.background.scrimOpacity is number && data.background.scrimOpacity >= 0 && data.background.scrimOpacity <= 1 &&
+        data.background.scrimColor is string && data.background.scrimColor.size() <= 40 &&
+        data.background.blur is number && data.background.blur >= 0 && data.background.blur <= 100 &&
+        data.layers is list &&
+        data.layers.size() <= 80 &&
+        data.layerCount == data.layers.size() &&
+        (data.layers.size() == 0 || (
+          data.layers[0] is map &&
+          data.layers[0].id is string &&
+          data.layers[0].id.size() >= 1 &&
+          data.layers[0].id.size() <= 128 &&
+          data.layers[0].type in ['text', 'motif', 'badge', 'image', 'shape', 'qrcode']
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidTrialSession(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'durationSeconds', 'startedAt', 'updatedAt']) &&
         data.keys().hasOnly(['uid', 'email', 'durationSeconds', 'startedAt', 'updatedAt']) &&
@@ -355,6 +398,40 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(userId) && isAdmin();
+
+      // User-owned Cloud Saved Projects subcollection
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isEmailVerified() && isOwner(userId)) || isBootstrappedAdmin()
+        );
+
+        allow create: if isValidId(userId) &&
+          isValidId(projectId) &&
+          isEmailVerified() &&
+          isOwner(userId) &&
+          isValidCloudProject(incoming(), userId, projectId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+
+        allow update: if isValidId(userId) &&
+          isValidId(projectId) &&
+          isEmailVerified() &&
+          isOwner(userId) &&
+          isValidCloudProject(incoming(), userId, projectId) &&
+          incoming().projectId == existing().projectId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+
+        allow delete: if isValidId(userId) &&
+          isValidId(projectId) &&
+          (isAdmin() || (isEmailVerified() && isOwner(userId)));
+      }
     }
 
     // Tamper-proof 5-minute (300s) server-timestamped user trial ledger

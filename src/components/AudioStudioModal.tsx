@@ -16,6 +16,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
+import { useAuth } from '../contexts/AuthContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import { authFetch } from '../utils/authFetch';
 import { VisualWaveformTrimmer } from './VisualWaveformTrimmer';
 import { TextToAudioPanel } from './TextToAudioPanel';
 import {
@@ -127,6 +130,8 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({
   initialMode = 'editor',
 }) => {
   const { lang } = useLanguage();
+  const { isAdmin } = useAuth();
+  const { isPro } = useSubscription();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const micMeterCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -679,10 +684,46 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({
     try {
       const finalBuf = processedBuffer || (await processAudioBuffer(sourceBuffer, settings));
       const wavBlob = encodeAudioBufferToWav(finalBuf);
-      const url = URL.createObjectURL(wavBlob);
+      const filename = `${clipName || 'audio'}-studio.wav`;
+
+      let downloadBlob = wavBlob;
+      try {
+        const audioDataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () =>
+            typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('read failed'));
+          reader.onerror = () => reject(new Error('read failed'));
+          reader.readAsDataURL(wavBlob);
+        });
+        const wmRes = await authFetch('/api/media/watermark-audio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audioData: audioDataUrl,
+            filename,
+            audibleChime: !isPro && !isAdmin,
+            creatorLabel: 'MPR Studio',
+          }),
+        });
+        if (wmRes.ok) {
+          const wmJson = await wmRes.json().catch(() => null);
+          if (wmJson?.audioBase64) {
+            const bin = atob(wmJson.audioBase64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) {
+              bytes[i] = bin.charCodeAt(i);
+            }
+            downloadBlob = new Blob([bytes], { type: wmJson.mimeType || 'audio/wav' });
+          }
+        }
+      } catch {
+        // Fallback smoothly to client-side WAV blob if offline or on edge deployment
+      }
+
+      const url = URL.createObjectURL(downloadBlob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${clipName || 'audio'}-studio.wav`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

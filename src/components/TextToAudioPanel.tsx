@@ -12,6 +12,8 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
+import { authFetch } from '../utils/authFetch';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 type TtsMode = 'single' | 'voice_design' | 'dialogue';
 type VoiceId = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
@@ -116,6 +118,7 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
   onLoadIntoEditor,
 }) => {
   const { lang } = useLanguage();
+  const { isPro } = useSubscription();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [mode, setMode] = useState<TtsMode>('single');
@@ -149,6 +152,9 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
   const [generatedAudio, setGeneratedAudio] = useState<{
     blob: Blob;
     url: string;
+    signedUrl?: string | null;
+    storageMode?: string;
+    watermarkEngine?: string;
     engineLabel: string;
     voiceLabel: string;
     title: string;
@@ -216,10 +222,10 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
               stylePrompt: stylePrompt.trim(),
             };
 
-      const res = await fetch('/api/text-to-audio', {
+      const res = await authFetch('/api/text-to-audio', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, watermark: !isPro }),
       });
 
       const json = (await res.json().catch(() => null)) as {
@@ -228,6 +234,9 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
         mimeType?: string;
         engineLabel?: string;
         voiceLabel?: string;
+        signedUrl?: string;
+        storageMode?: string;
+        watermarkEngine?: string;
         error?: string;
       } | null;
 
@@ -248,6 +257,9 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
         return {
           blob: wavBlob,
           url: nextUrl,
+          signedUrl: typeof json.signedUrl === 'string' ? json.signedUrl : null,
+          storageMode: json.storageMode,
+          watermarkEngine: json.watermarkEngine,
           engineLabel:
             mode === 'dialogue'
               ? '2-Speaker Dialogue · 24kHz WAV'
@@ -661,6 +673,7 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
               </div>
               <div className="text-[11px] text-slate-400 font-mono">
                 Voice: {generatedAudio.voiceLabel} · {generatedAudio.engineLabel}
+                {generatedAudio.watermarkEngine ? ` · ${generatedAudio.watermarkEngine}` : ''}
               </div>
             </div>
 

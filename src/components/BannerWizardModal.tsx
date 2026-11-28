@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Sparkles, Building2, Phone, MapPin, Tag, RefreshCw, Check } from 'lucide-react';
 import { DesignProject, DesignLayer, BackgroundConfig, AppLanguage } from '../types/design';
 import { useLanguage, pickText, UI_TRANSLATIONS } from '../i18n/LanguageContext';
+import { authFetch } from '../utils/authFetch';
 
 interface BannerWizardModalProps {
   isOpen: boolean;
@@ -201,7 +202,7 @@ export const BannerWizardModal: React.FC<BannerWizardModalProps> = ({
       setAiBgError(null);
       try {
         const prompt = `Authentic commercial background for Indian ${currentCategory.label.en}, professional studio lighting, cultural elements, no text, high resolution texture`;
-        const res = await fetch('/api/generate-image', {
+        const res = await authFetch('/api/generate-image', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

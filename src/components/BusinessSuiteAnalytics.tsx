@@ -14,6 +14,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useLanguage, pickText } from '../i18n/LanguageContext';
+import { authFetch } from '../utils/authFetch';
 import {
   AnalyticsTimeRange,
   BusinessAnalyticsResponse,
@@ -57,7 +58,7 @@ export const BusinessSuiteAnalytics: React.FC<BusinessSuiteAnalyticsProps> = ({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/business-analytics?range=${encodeURIComponent(targetRange)}`, {
+        const res = await authFetch(`/api/business-analytics?range=${encodeURIComponent(targetRange)}`, {
           method: 'GET',
           headers: { Accept: 'application/json' },
           signal,

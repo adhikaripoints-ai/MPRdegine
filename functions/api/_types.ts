@@ -17,6 +17,16 @@ export interface CloudflareEnv {
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_PLAN_ID_MONTHLY?: string;
   RAZORPAY_PLAN_ID_YEARLY?: string;
+  TURNSTILE_SITE_KEY?: string;
+  VITE_TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  R2_ACCOUNT_ID?: string;
+  S3_ENDPOINT?: string;
+  S3_REGION?: string;
+  S3_BUCKET?: string;
+  S3_ACCESS_KEY_ID?: string;
+  S3_SECRET_ACCESS_KEY?: string;
+  MEDIA_SIGNING_SECRET?: string;
   [key: string]: unknown;
 }
 

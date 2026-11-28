@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   UserCheck,
@@ -20,6 +20,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { validateStrongPin, IS_ISOLATED_TEST_TAB } from '../firebase';
 import { formatPlanDisplayName } from '../../shared/subscriptionPlans';
+import { TurnstileWidget } from './TurnstileWidget';
 
 export const UserPanelModal: React.FC = () => {
   const { lang } = useLanguage();
@@ -56,15 +57,86 @@ export const UserPanelModal: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [showChangePin, setShowChangePin] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+
+  useEffect(() => {
+    if (!isUserPanelOpen || firebaseUser) return;
+    let active = true;
+    fetch('/api/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!active || !cfg?.turnstile) return;
+        setTurnstileSiteKey(typeof cfg.turnstile.siteKey === 'string' ? cfg.turnstile.siteKey : null);
+        setTurnstileEnabled(Boolean(cfg.turnstile.enabled));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isUserPanelOpen, firebaseUser]);
+
+  const handleTurnstileVerify = useCallback((token: string) => {
+    setTurnstileToken(token);
+  }, []);
+
+  const handleTurnstileExpire = useCallback(() => {
+    setTurnstileToken('');
+  }, []);
 
   if (!isUserPanelOpen) return null;
 
   const pinStrength = validateStrongPin(pin);
 
+  const verifyTurnstileIfRequired = async (): Promise<boolean> => {
+    if (!turnstileEnabled || !turnstileSiteKey) return true;
+    if (!turnstileToken) {
+      setErrorMsg(
+        pickText(lang, {
+          en: 'Please complete the Cloudflare security verification check first.',
+          hi: 'कृपया पहले Cloudflare सुरक्षा जांच पूरी करें।',
+          bn: 'অনুগ্রহ করে আগে Cloudflare বট সুরক্ষা যাচাই সম্পন্ন করুন।',
+        })
+      );
+      return false;
+    }
+    try {
+      const res = await fetch('/api/security/verify-turnstile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: turnstileToken }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setTurnstileToken('');
+        setTurnstileResetKey((k) => k + 1);
+        setErrorMsg(
+          json?.error ||
+            pickText(lang, {
+              en: 'Security verification failed. Please retry the Cloudflare challenge.',
+              hi: 'सुरक्षा जांच विफल रही। कृपया पुनः प्रयास करें।',
+              bn: 'সিকিউরিটি যাচাই ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+            })
+        );
+        return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  };
+
   const handleGoogleAuth = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
     setBusy(true);
+    const humanOk = await verifyTurnstileIfRequired();
+    if (!humanOk) {
+      setBusy(false);
+      return;
+    }
     const res = await signInWithGoogle();
     setBusy(false);
     if (!res.ok && res.error) {
@@ -87,6 +159,11 @@ export const UserPanelModal: React.FC = () => {
       return;
     }
     setBusy(true);
+    const humanOk = await verifyTurnstileIfRequired();
+    if (!humanOk) {
+      setBusy(false);
+      return;
+    }
     const res = await registerWithEmailAndPin(name, email, pin);
     setBusy(false);
     if (!res.ok) {
@@ -107,6 +184,11 @@ export const UserPanelModal: React.FC = () => {
     setErrorMsg(null);
     setInfoMsg(null);
     setBusy(true);
+    const humanOk = await verifyTurnstileIfRequired();
+    if (!humanOk) {
+      setBusy(false);
+      return;
+    }
     const res = await signInWithEmailAndPin(email, pin);
     setBusy(false);
     if (!res.ok) {
@@ -426,6 +508,13 @@ export const UserPanelModal: React.FC = () => {
           {/* STATE 3: Signed Out -> Login / Register */}
           {!firebaseUser && (
             <div className="space-y-4">
+              <TurnstileWidget
+                siteKey={turnstileSiteKey}
+                onVerify={handleTurnstileVerify}
+                onExpire={handleTurnstileExpire}
+                resetTrigger={turnstileResetKey}
+              />
+
               {/* Instant Google Verified Email Auth */}
               <button
                 type="button"

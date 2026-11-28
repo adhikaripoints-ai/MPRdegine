@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, AlertCircle, CheckCircle2, RefreshCw, Wand2, Download } from 'lucide-react';
 import { useLanguage, pickText, UI_TRANSLATIONS } from '../i18n/LanguageContext';
+import { authFetch } from '../utils/authFetch';
+import { useSubscription } from '../contexts/SubscriptionContext';
 
 interface AiImageModalProps {
   isOpen: boolean;
@@ -103,6 +105,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
   onApplyPresetTemplate,
 }) => {
   const { lang, t } = useLanguage();
+  const { isPro } = useSubscription();
   const [prompt, setPrompt] = useState('');
   const [model] = useState<'flux' | 'flux-realism' | 'turbo'>('flux');
   const [selectedRatio, setSelectedRatio] = useState('1:1');
@@ -110,6 +113,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+  const [signedImageUrl, setSignedImageUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [modelInfo, setModelInfo] = useState<string | null>(null);
 
@@ -267,12 +271,13 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     setErrorMessage(null);
     setStatusNotice(null);
     setGeneratedImage(null);
+    setSignedImageUrl(null);
     setModelInfo(null);
 
     const seed = Math.floor(Math.random() * 999999);
 
     try {
-      const response = await fetch('/api/generate-image', {
+      const response = await authFetch('/api/generate-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -282,10 +287,21 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
           width: currentRatioObj.width,
           height: currentRatioObj.height,
           seed,
+          watermark: !isPro,
         }),
       });
 
       const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error(
+          pickText(lang, {
+            en: 'Please sign in with your verified account to use AI Image Studio.',
+            hi: 'AI इमेज स्टूडियो उपयोग करने के लिए कृपया अपने सत्यापित अकाउंट से लॉगिन करें।',
+            bn: 'AI ইমেজ স্টুডিও ব্যবহার করতে আপনার ভেরিফায়েড অ্যাকাউন্ট দিয়ে লগইন করুন।',
+          })
+        );
+      }
 
       if (data.code === 'AI_HORDE_PENDING' && data.pendingHordeId) {
         const hordeResult = await pollAiHordeFromBrowser(
@@ -319,7 +335,12 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
       }
 
       setGeneratedImage(data.imageUrl);
-      setModelInfo('MPR AI Studio · HD Render');
+      setSignedImageUrl(typeof data.signedUrl === 'string' ? data.signedUrl : null);
+      setModelInfo(
+        data.watermarkEngine
+          ? `MPR AI Studio · Sharp (${data.storageMode === 'r2' ? 'R2' : data.storageMode === 's3' ? 'S3' : 'Vault'})`
+          : 'MPR AI Studio · HD Render'
+      );
     } catch (err: any) {
       const rawMsg = String(err?.message || '');
       const hasInternalWords =
@@ -341,11 +362,39 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
     }
   };
 
-  const handleDownloadStandalone = (format: 'png' | 'jpeg') => {
+  const handleDownloadStandalone = async (format: 'png' | 'jpeg') => {
     if (!generatedImage) return;
+    const filename = `mpr-ai-art-${Date.now()}.${format === 'png' ? 'png' : 'jpg'}`;
+    try {
+      const res = await authFetch('/api/media/watermark-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageData: generatedImage,
+          format,
+          filename,
+          watermarkText: 'MPR Studio',
+          subtleOnly: isPro,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const href = json.imageUrl || json.signedUrl || signedImageUrl || generatedImage;
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        return;
+      }
+    } catch {
+      // Fallback to local data URL download
+    }
+
     const a = document.createElement('a');
-    a.href = generatedImage;
-    a.download = `mpr-ai-art-${Date.now()}.${format === 'png' ? 'png' : 'jpg'}`;
+    a.href = signedImageUrl && format === 'png' ? signedImageUrl : generatedImage;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

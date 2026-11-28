@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Wand2, Sparkles, RefreshCw } from 'lucide-react';
 import { AppLanguage } from '../types/design';
 import { useLanguage, pickText, UI_TRANSLATIONS } from '../i18n/LanguageContext';
+import { authFetch } from '../utils/authFetch';
 
 export interface CopySuggestionPayload {
   businessName: string;
@@ -82,7 +83,7 @@ export const AiCopyAssistantModal: React.FC<AiCopyAssistantModalProps> = ({
   const handleGenerateCopy = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/suggest-copy', {
+      const response = await authFetch('/api/suggest-copy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

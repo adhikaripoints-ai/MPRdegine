@@ -170,6 +170,15 @@ export const AdminPanelModal: React.FC = () => {
   >('all');
   const [securitySearch, setSecuritySearch] = useState('');
   const [loadingServerSecurity, setLoadingServerSecurity] = useState(false);
+  const [securityStack, setSecurityStack] = useState<{
+    wafAndRateLimit: boolean;
+    turnstileEnabled: boolean;
+    firebaseAuthEnforced: boolean;
+    signedStorageMode: string;
+    signedStorageExternal: boolean;
+    jsObfuscatorEnabled: boolean;
+    watermarkEngines: { sharpReady: boolean; ffmpegReady: boolean };
+  } | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | FeedbackStatus>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -195,6 +204,9 @@ export const AdminPanelModal: React.FC = () => {
         const data = await res.json();
         setServerSecurityEvents(Array.isArray(data?.events) ? data.events : []);
         setBlockedIpsList(Array.isArray(data?.blockedIps) ? data.blockedIps : []);
+        if (data?.securityStack) {
+          setSecurityStack(data.securityStack);
+        }
       }
     } catch {
       // Non-blocking
@@ -2031,6 +2043,65 @@ export const AdminPanelModal: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* 5-Layer Security & Media Protection Stack Status */}
+              {securityStack && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px]">
+                    <div className="font-bold text-white flex items-center justify-between">
+                      <span>Cloudflare WAF</span>
+                      <span className="text-emerald-400">ACTIVE</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      Rate Limit + {securityStack.turnstileEnabled ? 'Turnstile On' : 'Turnstile Ready'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px]">
+                    <div className="font-bold text-white flex items-center justify-between">
+                      <span>Firebase Auth</span>
+                      <span className="text-emerald-400">ENFORCED</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      Bearer ID Token Guard
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px]">
+                    <div className="font-bold text-white flex items-center justify-between">
+                      <span>Signed URLs</span>
+                      <span className="text-sky-300 uppercase">
+                        {securityStack.signedStorageExternal
+                          ? securityStack.signedStorageMode
+                          : 'HMAC Vault'}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      {securityStack.signedStorageExternal ? 'R2/S3 SigV4 120s TTL' : 'Anti-Hotlink 120s TTL'}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px]">
+                    <div className="font-bold text-white flex items-center justify-between">
+                      <span>JS Obfuscator</span>
+                      <span className="text-emerald-400">ACTIVE</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      No Sourcemaps · Hardened Build
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px]">
+                    <div className="font-bold text-white flex items-center justify-between">
+                      <span>Watermarking</span>
+                      <span className="text-amber-300">
+                        {securityStack.watermarkEngines?.sharpReady && securityStack.watermarkEngines?.ffmpegReady
+                          ? 'SHARP + FFmpeg'
+                          : 'READY'}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      Sharp: {securityStack.watermarkEngines?.sharpReady ? 'On' : 'Edge'} · FFmpeg: {securityStack.watermarkEngines?.ffmpegReady ? 'On' : 'Edge'}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Quarantined IPs */}
               {blockedIpsList.length > 0 && (

@@ -42,6 +42,8 @@ import { PhotoStudioModal } from './components/PhotoStudioModal';
 import { AudioStudioModal } from './components/AudioStudioModal';
 import { BusinessSuiteModal } from './components/BusinessSuiteModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { useLanguage, UI_TRANSLATIONS, pickText } from './i18n/LanguageContext';
 import { useSubscription } from './contexts/SubscriptionContext';
 import { useAuth } from './contexts/AuthContext';
@@ -1065,9 +1067,11 @@ export default function App() {
                 <FolderOpen className="w-4 h-4 text-emerald-400 mb-1" />
                 <div className="font-bold text-white">{t(UI_TRANSLATIONS.header.myDesigns)}</div>
                 <div className="text-[10px] text-emerald-300">
-                  Save Multiple Projects &amp; Manage Client Designs
+                  Save to Cloud Account &amp; Manage Client Designs
                 </div>
               </button>
+
+              <PWAInstallButton variant="card" onAfterClick={() => setMobileTab('canvas')} />
 
               <button
                 onClick={() => {
@@ -1472,6 +1476,9 @@ export default function App() {
         onClose={() => setIsShortcutsOpen(false)}
         onResetProject={handleResetProject}
       />
+
+      {/* Offline Connectivity Indicator */}
+      <OfflineIndicator />
     </div>
   );
 }

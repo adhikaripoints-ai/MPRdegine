@@ -1,8 +1,26 @@
 import { CloudflarePagesContext, jsonResponse } from './_types';
+import { resolveTurnstileConfig } from '../../shared/turnstile';
+import { resolveSignedStorageConfig } from '../../shared/signedStorage';
 
 export const onRequestGet = async ({ env }: CloudflarePagesContext) => {
+  const turnstile = resolveTurnstileConfig(env as Record<string, unknown>);
+  const storageCfg = resolveSignedStorageConfig(env as Record<string, unknown>);
+
   return jsonResponse({
     status: 'ok',
+    turnstile,
+    securityStack: {
+      wafAndRateLimit: true,
+      turnstileEnabled: turnstile.enabled,
+      firebaseAuthEnforced: true,
+      signedStorageMode: storageCfg.mode,
+      signedStorageExternal: storageCfg.configuredExternal,
+      jsObfuscatorEnabled: true,
+      watermarkEngines: {
+        sharpReady: false,
+        ffmpegReady: false,
+      },
+    },
     providers: {
       cloudflareAi: {
         name: 'Cloudflare Workers AI (FLUX.1 Schnell)',

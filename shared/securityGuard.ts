@@ -13,7 +13,8 @@ export type ServerThreatCategory =
   | 'suspicious_activity'
   | 'rate_limit'
   | 'malicious_payload'
-  | 'path_probe';
+  | 'path_probe'
+  | 'bot_attack';
 
 export type ThreatSeverity = 'low' | 'medium' | 'high' | 'critical';
 
@@ -110,6 +111,38 @@ const XSS_AND_INJECTION_PATTERNS: Array<{ pattern: RegExp; label: string; catego
     severity: 'critical',
   },
 ];
+
+const MALICIOUS_BOT_UA_PATTERN =
+  /\b(sqlmap|nikto|nessus|masscan|zgrab|nmap|dirbuster|gobuster|wpscan|acunetix|nuclei|havij|hydra|wfuzz|ffuf|metasploit|burpsuite)\b/i;
+
+export function inspectBotAndScannerSignals(params: {
+  userAgent?: string | null;
+  cfThreatScore?: string | null;
+  method?: string;
+  path?: string;
+}): PayloadInspectionResult {
+  const ua = (params.userAgent || '').trim();
+  if (ua && MALICIOUS_BOT_UA_PATTERN.test(ua)) {
+    return {
+      safe: false,
+      reason: `Automated vulnerability scanner detected (${ua.slice(0, 60)})`,
+      category: 'bot_attack',
+      severity: 'critical',
+    };
+  }
+
+  const threatScoreNum = Number(params.cfThreatScore || '0');
+  if (Number.isFinite(threatScoreNum) && threatScoreNum >= 35) {
+    return {
+      safe: false,
+      reason: `High Cloudflare threat score (${threatScoreNum}) blocked at WAF`,
+      category: 'bot_attack',
+      severity: 'high',
+    };
+  }
+
+  return { safe: true };
+}
 
 export function maskIpAddress(ip: string): string {
   const clean = (ip || 'unknown').split(',')[0].trim();
@@ -402,6 +435,95 @@ export async function verifyAdminAuthorizationHeader(
   }
 
   return { ok: false, error: 'Administrator privileges required.' };
+}
+
+/**
+ * Verifies any protected API caller using Firebase Auth Bearer ID token.
+ * Checks token validity via Google Identity Toolkit + verified email + active Firestore status
+ * (with automatic exemption for BOOTSTRAPPED_ADMIN_EMAIL).
+ */
+export async function verifyAuthenticatedApiUser(
+  authHeader: string | null | undefined
+): Promise<{
+  ok: boolean;
+  status: number;
+  uid?: string;
+  email?: string;
+  isAdmin?: boolean;
+  code?: string;
+  error?: string;
+}> {
+  const token =
+    typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+
+  if (!token || token.length < 20) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'AUTH_REQUIRED',
+      error: 'Authentication required. Please sign in to use this studio tool.',
+    };
+  }
+
+  const apiKey = firebaseConfig.apiKey;
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 500,
+      code: 'FIREBASE_CONFIG_MISSING',
+      error: 'Firebase configuration missing on server.',
+    };
+  }
+
+  // First try full Firebase verification (emailVerified + Firestore active user doc)
+  const fullCheck = await verifyFirebaseUserToken(token);
+  if (fullCheck.ok && fullCheck.uid) {
+    return {
+      ok: true,
+      status: 200,
+      uid: fullCheck.uid,
+      email: fullCheck.email,
+      isAdmin: fullCheck.email === BOOTSTRAPPED_ADMIN_EMAIL,
+    };
+  }
+
+  // If PIN doc isn't created yet ONLY allow verified bootstrapped Admin
+  try {
+    const authRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }),
+      }
+    );
+    if (authRes.ok) {
+      const json = (await authRes.json().catch(() => ({}))) as {
+        users?: Array<{ localId?: string; email?: string; emailVerified?: boolean; disabled?: boolean }>;
+      };
+      const u = json?.users?.[0];
+      if (u?.localId && !u.disabled && u.email === BOOTSTRAPPED_ADMIN_EMAIL) {
+        return {
+          ok: true,
+          status: 200,
+          uid: u.localId,
+          email: u.email,
+          isAdmin: true,
+        };
+      }
+    }
+  } catch {
+    // Fall through
+  }
+
+  return {
+    ok: false,
+    status: fullCheck.code === 'ACCOUNT_RESTRICTED' || fullCheck.code === 'ACCOUNT_DISABLED' ? 403 : 401,
+    code: fullCheck.code || 'AUTH_INVALID',
+    error: fullCheck.error || 'Invalid or expired Firebase authentication token.',
+  };
 }
 
 export const SECURITY_RESPONSE_HEADERS: Record<string, string> = {

@@ -1,4 +1,5 @@
 import { CloudflarePagesContext, jsonResponse, arrayBufferToBase64 } from './_types';
+import { verifyAuthenticatedApiUser } from '../../shared/securityGuard';
 
 interface GenerateImageBody {
   prompt?: string;
@@ -10,6 +11,14 @@ interface GenerateImageBody {
 }
 
 export const onRequestPost = async ({ request, env }: CloudflarePagesContext) => {
+  const authCheck = await verifyAuthenticatedApiUser(request.headers.get('authorization'));
+  if (!authCheck.ok) {
+    return jsonResponse(
+      { success: false, code: authCheck.code, error: authCheck.error },
+      authCheck.status
+    );
+  }
+
   let body: GenerateImageBody = {};
   try {
     body = await request.json();
@@ -395,7 +404,7 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
         headers: {
           apikey: '0000000000',
           'Content-Type': 'application/json',
-          'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev',
+          'Client-Agent': 'MPRStudio:2.0:https://mprdegine.pages.dev',
         },
         body: JSON.stringify({
           prompt: cleanPrompt,
@@ -424,7 +433,7 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
       for (let i = 0; i < 7; i++) {
         await new Promise((r) => setTimeout(r, 2300));
         const stRes = await fetch(`https://stablehorde.net/api/v2/generate/status/${jobId}`, {
-          headers: { 'Client-Agent': 'BharatDesign:2.0:https://mprdegine.pages.dev' },
+          headers: { 'Client-Agent': 'MPRStudio:2.0:https://mprdegine.pages.dev' },
         });
         if (!stRes.ok) continue;
         const stData: any = await stRes.json().catch(() => null);
@@ -527,7 +536,7 @@ export const onRequestPost = async ({ request, env }: CloudflarePagesContext) =>
 
       const headers: Record<string, string> = {
         Accept: 'image/jpeg, image/png, image/webp, */*',
-        'User-Agent': 'BharatDesign/2.0',
+        'User-Agent': 'MPRStudio/2.0',
       };
       if (pollinationsKey) {
         headers.Authorization = `Bearer ${pollinationsKey}`;

@@ -1,5 +1,6 @@
 import { CloudflarePagesContext, jsonResponse } from './_types';
 import { getOfflineCopyPreset, CopyLanguage } from '../../shared/copyPresets';
+import { verifyAuthenticatedApiUser } from '../../shared/securityGuard';
 
 interface SuggestCopyBody {
   businessType?: string;
@@ -8,6 +9,14 @@ interface SuggestCopyBody {
 }
 
 export const onRequestPost = async ({ request, env }: CloudflarePagesContext) => {
+  const authCheck = await verifyAuthenticatedApiUser(request.headers.get('authorization'));
+  if (!authCheck.ok) {
+    return jsonResponse(
+      { success: false, code: authCheck.code, error: authCheck.error },
+      authCheck.status
+    );
+  }
+
   let body: SuggestCopyBody = {};
   try {
     body = await request.json();

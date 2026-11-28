@@ -1,6 +1,7 @@
 import { jsonResponse } from './api/_types';
 import {
   SECURITY_RESPONSE_HEADERS,
+  inspectBotAndScannerSignals,
   inspectSecurityPayload,
   isIpBlocked,
   normalizeClientIp,
@@ -50,7 +51,7 @@ export const onRequest = async (context: {
     );
   }
 
-  // 2. On /api/* routes, check IP block & inspect URL + cloned JSON body
+  // 2. On /api/* routes, check IP block, bot/scanner signals & inspect URL + cloned JSON body
   if (lowerPath.startsWith('/api/')) {
     const blockStatus = isIpBlocked(ip);
     if (blockStatus.blocked) {
@@ -59,6 +60,34 @@ export const onRequest = async (context: {
           success: false,
           code: 'IP_TEMPORARILY_BLOCKED',
           error: `Security Shield blocked suspicious activity. Retry in ${blockStatus.retryAfterSec}s.`,
+        },
+        403
+      );
+    }
+
+    const botCheck = inspectBotAndScannerSignals({
+      userAgent: request.headers.get('user-agent'),
+      cfThreatScore: request.headers.get('cf-threat-score'),
+      method: request.method,
+      path: url.pathname,
+    });
+    if (!botCheck.safe) {
+      registerIpStrike(ip, true);
+      recordServerSecurityEvent({
+        category: botCheck.category || 'bot_attack',
+        severity: botCheck.severity || 'critical',
+        title: 'Automated Bot / DDoS Scanner Blocked',
+        detail: botCheck.reason || 'Suspicious bot signature blocked at edge WAF.',
+        ip,
+        path: url.pathname,
+        method: request.method,
+        blocked: true,
+      });
+      return jsonResponse(
+        {
+          success: false,
+          code: 'BOT_ATTACK_BLOCKED',
+          error: 'Request blocked by MPR Studio WAF & Bot Shield.',
         },
         403
       );

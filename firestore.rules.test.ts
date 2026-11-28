@@ -169,4 +169,27 @@ export const DIRTY_DOZEN_CASES = [
     payload: { alertId: 'al_fake', actorUid: 'u2', status: 'resolved' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '23. Cross-user cloud project read/write attempt on /users/u2/projects/p1',
+    path: '/users/u2/projects/p1',
+    operation: 'get',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '24. Forged userId or mismatched layerCount on /users/u1/projects/p_bad',
+    path: '/users/u1/projects/p_bad',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { projectId: 'p_bad', userId: 'u2', layerCount: 99, layers: [] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '25. Banned user attempting to create or update /users/u1/projects/p1',
+    path: '/users/u1/projects/p1',
+    operation: 'create',
+    auth: { uid: 'u1', token: { email: 'u1@gmail.com', email_verified: true } },
+    payload: { projectId: 'p1', userId: 'u1', title: 'Banned save' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];
