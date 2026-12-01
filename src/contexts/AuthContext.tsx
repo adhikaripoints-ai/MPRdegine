@@ -300,7 +300,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             status: profile.status,
             reason:
               profile.banReason ||
-              'Access restricted by MPR Studio Administrator.',
+              'Access restricted by MPR Hub Administrator.',
           });
           setIsUserPanelOpen(false);
           setIsAdminPanelOpen(false);

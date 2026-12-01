@@ -288,6 +288,242 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidCoupleInfo(info, accountType) {
+      return info is map &&
+        info.keys().hasAll([
+          'partnerOneName', 'partnerOneAge', 'partnerTwoName', 'partnerTwoAge',
+          'relationshipStatus', 'togetherSince', 'coupleVibe', 'seekingMode'
+        ]) &&
+        info.keys().hasOnly([
+          'partnerOneName', 'partnerOneAge', 'partnerTwoName', 'partnerTwoAge',
+          'relationshipStatus', 'togetherSince', 'coupleVibe', 'seekingMode'
+        ]) &&
+        info.partnerOneName is string && info.partnerOneName.size() <= 50 &&
+        info.partnerOneAge is number &&
+        info.partnerTwoName is string && info.partnerTwoName.size() <= 50 &&
+        info.partnerTwoAge is number &&
+        info.relationshipStatus in ['dating', 'engaged', 'married', 'living_together', 'none'] &&
+        info.togetherSince is string && info.togetherSince.size() <= 30 &&
+        info.coupleVibe is string && info.coupleVibe.size() <= 160 &&
+        info.seekingMode in ['other_couples', 'double_dates', 'group_hangouts', 'open_friends', 'none'] &&
+        (
+          (accountType == 'single' && info.partnerOneAge == 0 && info.partnerTwoAge == 0) ||
+          (
+            accountType == 'couple' &&
+            info.partnerOneName.size() >= 1 &&
+            info.partnerTwoName.size() >= 1 &&
+            info.partnerOneAge >= 18 && info.partnerOneAge <= 99 &&
+            info.partnerTwoAge >= 18 && info.partnerTwoAge <= 99
+          )
+        );
+    }
+
+    function isValidDatingPrivacySettings(priv) {
+      return priv is map &&
+        priv.keys().hasAll([
+          'photoVisibility', 'chatPermission', 'hideAge',
+          'hideCity', 'hideCouplePartnerNames', 'incognitoDiscovery'
+        ]) &&
+        priv.keys().hasOnly([
+          'photoVisibility', 'chatPermission', 'hideAge',
+          'hideCity', 'hideCouplePartnerNames', 'incognitoDiscovery'
+        ]) &&
+        priv.photoVisibility in ['everyone', 'matches_only'] &&
+        priv.chatPermission in ['everyone', 'matches_only'] &&
+        priv.hideAge is bool &&
+        priv.hideCity is bool &&
+        priv.hideCouplePartnerNames is bool &&
+        priv.incognitoDiscovery is bool;
+    }
+
+    function isValidDatingProfile(data, profileId) {
+      return data.keys().hasAll([
+          'profileId', 'ownerUid', 'accountType', 'displayName', 'age', 'gender',
+          'lookingFor', 'relationshipGoal', 'city', 'occupation', 'education',
+          'bio', 'heightCm', 'drinking', 'smoking', 'languages', 'interests',
+          'coupleInfo', 'avatarEmoji', 'avatarGradient', 'photoUrl',
+          'is18PlusConfirmed', 'active', 'privacySettings', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'profileId', 'ownerUid', 'accountType', 'displayName', 'age', 'gender',
+          'lookingFor', 'relationshipGoal', 'city', 'occupation', 'education',
+          'bio', 'heightCm', 'drinking', 'smoking', 'languages', 'interests',
+          'coupleInfo', 'avatarEmoji', 'avatarGradient', 'photoUrl',
+          'is18PlusConfirmed', 'active', 'privacySettings', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.profileId) && data.profileId == profileId &&
+        isValidId(data.ownerUid) && data.ownerUid == profileId &&
+        data.accountType in ['single', 'couple'] &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.age is number && data.age >= 18 && data.age <= 99 &&
+        data.gender in ['man', 'woman', 'non_binary', 'couple'] &&
+        data.lookingFor in ['single_women', 'single_men', 'everyone', 'couples', 'friends_and_dates'] &&
+        data.relationshipGoal in ['serious', 'casual_dating', 'couple_meetup', 'friendship', 'marriage'] &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.occupation is string && data.occupation.size() <= 60 &&
+        data.education is string && data.education.size() <= 60 &&
+        data.bio is string && data.bio.size() >= 5 && data.bio.size() <= 400 &&
+        data.heightCm is number && (data.heightCm == 0 || (data.heightCm >= 120 && data.heightCm <= 230)) &&
+        data.drinking in ['no', 'social', 'yes'] &&
+        data.smoking in ['no', 'social', 'yes'] &&
+        data.languages is list && data.languages.size() <= 6 &&
+        (data.languages.size() == 0 || (data.languages[0] is string && data.languages[0].size() <= 30)) &&
+        data.interests is list && data.interests.size() <= 8 &&
+        (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 40)) &&
+        isValidCoupleInfo(data.coupleInfo, data.accountType) &&
+        data.avatarEmoji is string && data.avatarEmoji.size() >= 1 && data.avatarEmoji.size() <= 16 &&
+        data.avatarGradient is string && data.avatarGradient.size() >= 1 && data.avatarGradient.size() <= 40 &&
+        data.photoUrl is string && data.photoUrl.size() <= 120000 &&
+        data.is18PlusConfirmed is bool && data.is18PlusConfirmed == true &&
+        data.active is bool &&
+        isValidDatingPrivacySettings(data.privacySettings) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDatingBlock(data, blockId) {
+      return data.keys().hasAll([
+          'blockId', 'blockerUid', 'blockedUid', 'blockedName', 'reason', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'blockId', 'blockerUid', 'blockedUid', 'blockedName', 'reason', 'createdAt'
+        ]) &&
+        isValidId(data.blockId) && data.blockId == blockId &&
+        isValidId(data.blockerUid) && isValidId(data.blockedUid) &&
+        data.blockerUid != data.blockedUid &&
+        data.blockId == data.blockerUid + '__' + data.blockedUid &&
+        data.blockedName is string && data.blockedName.size() >= 1 && data.blockedName.size() <= 80 &&
+        data.reason is string && data.reason.size() <= 140 &&
+        data.createdAt is timestamp;
+    }
+
+    function canOpenSingleChat(memberUids) {
+      return memberUids.size() == 2 &&
+        memberUids[0] != memberUids[1] &&
+        !exists(/databases/$(database)/documents/dating_blocks/$(memberUids[0] + '__' + memberUids[1])) &&
+        !exists(/databases/$(database)/documents/dating_blocks/$(memberUids[1] + '__' + memberUids[0])) &&
+        (
+          !exists(/databases/$(database)/documents/dating_profiles/$(memberUids[0] == request.auth.uid ? memberUids[1] : memberUids[0])) ||
+          !('privacySettings' in get(/databases/$(database)/documents/dating_profiles/$(memberUids[0] == request.auth.uid ? memberUids[1] : memberUids[0])).data) ||
+          get(/databases/$(database)/documents/dating_profiles/$(memberUids[0] == request.auth.uid ? memberUids[1] : memberUids[0])).data.privacySettings.chatPermission != 'matches_only' ||
+          (
+            exists(/databases/$(database)/documents/dating_matches/$(memberUids[0] < memberUids[1] ? memberUids[0] + '__' + memberUids[1] : memberUids[1] + '__' + memberUids[0])) &&
+            get(/databases/$(database)/documents/dating_matches/$(memberUids[0] < memberUids[1] ? memberUids[0] + '__' + memberUids[1] : memberUids[1] + '__' + memberUids[0])).data.status == 'active'
+          )
+        );
+    }
+
+    function isValidDatingLike(data, likeId) {
+      return data.keys().hasAll([
+          'likeId', 'fromUid', 'toUid', 'fromName', 'toName',
+          'fromAccountType', 'action', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'likeId', 'fromUid', 'toUid', 'fromName', 'toName',
+          'fromAccountType', 'action', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.likeId) && data.likeId == likeId &&
+        isValidId(data.fromUid) && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        data.likeId == data.fromUid + '__' + data.toUid &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80 &&
+        data.fromAccountType in ['single', 'couple'] &&
+        data.action in ['like', 'super_like', 'pass'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDatingMatch(data, matchId) {
+      return data.keys().hasAll([
+          'matchId', 'userA', 'userB', 'userAName', 'userBName',
+          'matchType', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'matchId', 'userA', 'userB', 'userAName', 'userBName',
+          'matchType', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.matchId) && data.matchId == matchId &&
+        isValidId(data.userA) && isValidId(data.userB) &&
+        data.userA != data.userB &&
+        data.userA < data.userB &&
+        data.matchId == data.userA + '__' + data.userB &&
+        data.userAName is string && data.userAName.size() >= 1 && data.userAName.size() <= 80 &&
+        data.userBName is string && data.userBName.size() >= 1 && data.userBName.size() <= 80 &&
+        data.matchType in ['single_single', 'single_couple', 'couple_couple'] &&
+        data.status in ['active', 'unmatched'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatRoom(data, roomId) {
+      return data.keys().hasAll([
+          'roomId', 'roomType', 'title', 'topic', 'creatorUid',
+          'memberUids', 'memberNames', 'maxMembers', 'isPublicGroup',
+          'lastMessageText', 'lastMessageSender', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roomId', 'roomType', 'title', 'topic', 'creatorUid',
+          'memberUids', 'memberNames', 'maxMembers', 'isPublicGroup',
+          'lastMessageText', 'lastMessageSender', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.roomId) && data.roomId == roomId &&
+        data.roomType in ['single', 'duo', 'multiple'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.topic is string && data.topic.size() <= 140 &&
+        isValidId(data.creatorUid) &&
+        data.memberUids is list &&
+        data.memberUids.size() >= 1 &&
+        data.memberUids.size() <= 25 &&
+        data.memberUids[0] is string &&
+        isValidId(data.memberUids[0]) &&
+        data.memberNames is map &&
+        data.memberNames.size() <= 25 &&
+        data.maxMembers is number &&
+        data.maxMembers >= 2 &&
+        data.maxMembers <= 25 &&
+        data.memberUids.size() <= data.maxMembers &&
+        data.isPublicGroup is bool &&
+        (
+          (data.roomType == 'single' && data.maxMembers == 2 && data.memberUids.size() == 2 && data.isPublicGroup == false) ||
+          (data.roomType == 'duo' && data.maxMembers >= 2 && data.maxMembers <= 4 && data.memberUids.size() >= 2 && data.memberUids.size() <= 4) ||
+          (data.roomType == 'multiple' && data.maxMembers >= 2 && data.maxMembers <= 25)
+        ) &&
+        data.lastMessageText is string && data.lastMessageText.size() <= 200 &&
+        data.lastMessageSender is string && data.lastMessageSender.size() <= 80 &&
+        data.lastMessageAt is number && data.lastMessageAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, roomId, messageId) {
+      return data.keys().hasAll([
+          'messageId', 'roomId', 'senderUid', 'senderName', 'senderType',
+          'messageType', 'text', 'replyToId', 'replyToText', 'replyToSender',
+          'dateVenue', 'dateTimeText', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'messageId', 'roomId', 'senderUid', 'senderName', 'senderType',
+          'messageType', 'text', 'replyToId', 'replyToText', 'replyToSender',
+          'dateVenue', 'dateTimeText', 'createdAt'
+        ]) &&
+        isValidId(data.messageId) && data.messageId == messageId &&
+        isValidId(data.roomId) && data.roomId == roomId &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.senderType in ['single', 'couple'] &&
+        data.messageType in ['text', 'icebreaker', 'date_invite'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.replyToId is string && data.replyToId.size() <= 128 &&
+        data.replyToText is string && data.replyToText.size() <= 160 &&
+        data.replyToSender is string && data.replyToSender.size() <= 80 &&
+        data.dateVenue is string && data.dateVenue.size() <= 100 &&
+        data.dateTimeText is string && data.dateTimeText.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------
@@ -618,6 +854,284 @@ service cloud.firestore {
         ]);
 
       allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Non-PII Dating & Couple Dating Discovery Profiles
+    // ------------------------------------------------------------------
+    match /dating_profiles/{profileId} {
+      allow get: if isValidId(profileId) && isEmailVerified() && (
+        existing().active == true || isOwner(profileId) || isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        resource.data.active == true ||
+        resource.data.ownerUid == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(profileId) &&
+        isEmailVerified() &&
+        isOwner(profileId) &&
+        isValidDatingProfile(incoming(), profileId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+
+      allow update: if isValidId(profileId) &&
+        isEmailVerified() &&
+        isValidDatingProfile(incoming(), profileId) &&
+        incoming().profileId == existing().profileId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(profileId) &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'accountType', 'displayName', 'age', 'gender', 'lookingFor',
+              'relationshipGoal', 'city', 'occupation', 'education', 'bio',
+              'heightCm', 'drinking', 'smoking', 'languages', 'interests',
+              'coupleInfo', 'avatarEmoji', 'avatarGradient', 'photoUrl',
+              'is18PlusConfirmed', 'active', 'privacySettings', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(profileId) && (
+        isAdmin() || (isEmailVerified() && isOwner(profileId))
+      );
+    }
+
+    // Owner-Isolated Dating Privacy Block Registry
+    match /dating_blocks/{blockId} {
+      allow get: if isValidId(blockId) && isEmailVerified() && (
+        existing().blockerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        resource.data.blockerUid == request.auth.uid || isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(blockId) &&
+        isEmailVerified() &&
+        isValidDatingBlock(incoming(), blockId) &&
+        incoming().blockerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(blockId) && (
+        isAdmin() || (isEmailVerified() && existing().blockerUid == request.auth.uid)
+      );
+    }
+
+    // Directional Dating Likes / Super-Connects / Passes
+    match /dating_likes/{likeId} {
+      allow get: if isValidId(likeId) && isEmailVerified() && (
+        existing().fromUid == request.auth.uid ||
+        existing().toUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.toUid == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(likeId) &&
+        isEmailVerified() &&
+        isValidDatingLike(incoming(), likeId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        !exists(/databases/$(database)/documents/dating_blocks/$(incoming().toUid + '__' + request.auth.uid)) &&
+        !exists(/databases/$(database)/documents/dating_blocks/$(request.auth.uid + '__' + incoming().toUid)) &&
+        exists(/databases/$(database)/documents/dating_profiles/$(incoming().toUid)) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+
+      allow update: if isValidId(likeId) &&
+        isEmailVerified() &&
+        isValidDatingLike(incoming(), likeId) &&
+        existing().fromUid == request.auth.uid &&
+        incoming().likeId == existing().likeId &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !exists(/databases/$(database)/documents/dating_blocks/$(incoming().toUid + '__' + request.auth.uid)) &&
+        !exists(/databases/$(database)/documents/dating_blocks/$(request.auth.uid + '__' + incoming().toUid)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fromName', 'toName', 'fromAccountType', 'action', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(likeId) && (
+        isAdmin() || (isEmailVerified() && existing().fromUid == request.auth.uid)
+      );
+    }
+
+    // Mutual Dating Matches (Atomically verified via reciprocal dating_likes)
+    match /dating_matches/{matchId} {
+      allow get: if isValidId(matchId) && isEmailVerified() && (
+        existing().userA == request.auth.uid ||
+        existing().userB == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        resource.data.userA == request.auth.uid ||
+        resource.data.userB == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(matchId) &&
+        isEmailVerified() &&
+        isValidDatingMatch(incoming(), matchId) &&
+        (incoming().userA == request.auth.uid || incoming().userB == request.auth.uid) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/dating_profiles/$(incoming().userA)) &&
+        exists(/databases/$(database)/documents/dating_profiles/$(incoming().userB)) &&
+        existsAfter(/databases/$(database)/documents/dating_likes/$(incoming().userA + '__' + incoming().userB)) &&
+        getAfter(/databases/$(database)/documents/dating_likes/$(incoming().userA + '__' + incoming().userB)).data.action in ['like', 'super_like'] &&
+        existsAfter(/databases/$(database)/documents/dating_likes/$(incoming().userB + '__' + incoming().userA)) &&
+        getAfter(/databases/$(database)/documents/dating_likes/$(incoming().userB + '__' + incoming().userA)).data.action in ['like', 'super_like'];
+
+      allow update: if isValidId(matchId) &&
+        isEmailVerified() &&
+        isValidDatingMatch(incoming(), matchId) &&
+        incoming().matchId == existing().matchId &&
+        incoming().userA == existing().userA &&
+        incoming().userB == existing().userB &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            (existing().userA == request.auth.uid || existing().userB == request.auth.uid) &&
+            existing().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'userAName', 'userBName', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(matchId) && (
+        isAdmin() || (
+          isEmailVerified() &&
+          (existing().userA == request.auth.uid || existing().userB == request.auth.uid)
+        )
+      );
+    }
+
+    // Multi-Mode Chat Rooms: Single-to-Single (1:1), Duo/Couple (2-4), Multiple/Group (up to 25)
+    match /chat_rooms/{roomId} {
+      allow get: if isValidId(roomId) && isEmailVerified() && (
+        existing().isPublicGroup == true ||
+        request.auth.uid in existing().memberUids ||
+        isAdmin()
+      );
+      allow list: if isEmailVerified() && (
+        resource.data.isPublicGroup == true ||
+        request.auth.uid in resource.data.memberUids ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(roomId) &&
+        isEmailVerified() &&
+        isValidChatRoom(incoming(), roomId) &&
+        incoming().creatorUid == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        (incoming().roomType != 'single' || canOpenSingleChat(incoming().memberUids)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+
+      allow update: if isValidId(roomId) &&
+        isEmailVerified() &&
+        isValidChatRoom(incoming(), roomId) &&
+        incoming().roomId == existing().roomId &&
+        incoming().roomType == existing().roomType &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          // Action 1: Member sending a message updates last message preview
+          (
+            request.auth.uid in existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSender', 'lastMessageAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Verified user joining an open public Duo or Multiple Group room
+          (
+            existing().isPublicGroup == true &&
+            existing().roomType in ['duo', 'multiple'] &&
+            !(request.auth.uid in existing().memberUids) &&
+            existing().memberUids.size() < existing().maxMembers &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids', 'memberNames', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Creator managing members/details in Duo or Multiple room (creator stays in room)
+          (
+            existing().creatorUid == request.auth.uid &&
+            existing().roomType in ['duo', 'multiple'] &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'topic', 'isPublicGroup', 'maxMembers', 'memberUids', 'memberNames', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Non-creator member leaving a Duo or Multiple room
+          (
+            request.auth.uid in existing().memberUids &&
+            existing().creatorUid != request.auth.uid &&
+            existing().roomType in ['duo', 'multiple'] &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            !(request.auth.uid in incoming().memberUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids', 'memberNames', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(roomId) && (
+        isAdmin() || (isEmailVerified() && existing().creatorUid == request.auth.uid)
+      );
+
+      // Messages subcollection protected by parent ChatRoom Master Gate
+      match /messages/{messageId} {
+        allow get: if isValidId(roomId) && isValidId(messageId) && isEmailVerified() && (
+          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.memberUids ||
+          isAdmin()
+        );
+        allow list: if isValidId(roomId) && isEmailVerified() && (
+          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.memberUids ||
+          isBootstrappedAdmin()
+        );
+
+        allow create: if isValidId(roomId) &&
+          isValidId(messageId) &&
+          isEmailVerified() &&
+          isValidChatMessage(incoming(), roomId, messageId) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/chat_rooms/$(roomId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/chat_rooms/$(roomId)).data.memberUids &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+
+        allow update: if false;
+
+        allow delete: if isValidId(roomId) && isValidId(messageId) && (
+          isAdmin() || (isEmailVerified() && existing().senderUid == request.auth.uid)
+        );
+      }
     }
   }
 }

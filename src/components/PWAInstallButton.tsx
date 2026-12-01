@@ -42,9 +42,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={handleClick}
           className="px-2.5 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
           title={pickText(lang, {
-            en: 'Install MPR Studio App on Phone or PC',
-            hi: 'फ़ोन या पीसी पर MPR Studio ऐप इंस्टॉल करें',
-            bn: 'ফোন বা পিসিতে MPR Studio অ্যাপ ইনস্টল করুন',
+            en: 'Install MPR Hub App on Phone or PC',
+            hi: 'फ़ोन या पीसी पर MPR Hub ऐप इंस्टॉल करें',
+            bn: 'ফোন বা পিসিতে MPR Hub অ্যাপ ইনস্টল করুন',
           })}
         >
           <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
@@ -60,7 +60,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <div className="font-bold text-white">{label}</div>
           <div className="text-[10px] text-emerald-300">
             {pickText(lang, {
-              en: 'Add MPR Studio to your Home Screen or Desktop',
+              en: 'Add MPR Hub to your Home Screen or Desktop',
               hi: 'अपने फ़ोन या कंप्यूटर पर ऐप के रूप में इंस्टॉल करें',
               bn: 'ফোন বা পিসিতে সরাসরি অ্যাপ হিসেবে ইনস্টল করুন',
             })}
@@ -79,9 +79,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-white">
                     {pickText(lang, {
-                      en: 'Install MPR Studio on iOS',
-                      hi: 'iOS पर MPR Studio इंस्टॉल करें',
-                      bn: 'iPhone / iPad-এ MPR Studio ইনস্টল করুন',
+                      en: 'Install MPR Hub on iOS',
+                      hi: 'iOS पर MPR Hub इंस्टॉल करें',
+                      bn: 'iPhone / iPad-এ MPR Hub ইনস্টল করুন',
                     })}
                   </h3>
                   <p className="text-[11px] text-slate-400">Safari Home Screen App</p>

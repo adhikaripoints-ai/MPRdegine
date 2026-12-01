@@ -786,9 +786,9 @@ export const AdminPanelModal: React.FC = () => {
               <h2 className="text-base font-extrabold text-white flex items-center gap-2 flex-wrap">
                 <span>
                   {pickText(lang, {
-                    en: 'MPR Studio Admin Command Center',
-                    hi: 'एमपीआर स्टूडियो एडमिन कंट्रोल पैनल',
-                    bn: 'এম্পিয়ার স্টুডিও অ্যাডমিন কন্ট্রোল প্যানেল',
+                    en: 'MPR Hub Admin Command Center',
+                    hi: 'एमपीआर हब एडमिन कंट्रोल पैनल',
+                    bn: 'এমপিআর হাব অ্যাডমিন কন্ট্রোল প্যানেল',
                   })}
                 </span>
                 <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded">

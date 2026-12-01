@@ -65,11 +65,27 @@ function mprObfuscatorPlugin(): Plugin {
   };
 }
 
+function mprGoogleVerificationPlugin(): Plugin {
+  return {
+    name: 'mpr-google-site-verification',
+    transformIndexHtml(html) {
+      const raw = (process.env.VITE_GOOGLE_SITE_VERIFICATION || '').trim();
+      if (!raw || html.includes('name="google-site-verification"')) return html;
+      const match = /content=["']([^"']+)["']/i.exec(raw);
+      const token = (match ? match[1] : raw).replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!token) return html;
+      const metaTag = `    <meta name="google-site-verification" content="${token}" />\n`;
+      return html.replace('</head>', `${metaTag}  </head>`);
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      mprGoogleVerificationPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -83,10 +99,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'MPR Studio',
-          short_name: 'MPR Studio',
+          name: 'MPR Hub',
+          short_name: 'MPR Hub',
           description:
-            'MPR Studio (এম্পিয়ার স্টুডিও) - AI & Indic Graphic Design Studio for banners, logos, ads, PDFs, photos & audio.',
+            'MPR Hub (এমপিআর হাব) - Custom T-shirt, Mug & Phone Cover Print Mart, AI Design Studio, PDF/Photo/Audio & Shop Office.',
           lang: 'en',
           dir: 'ltr',
           categories: ['design', 'graphics', 'productivity', 'business'],
@@ -123,14 +139,14 @@ export default defineConfig(() => {
               sizes: '1280x720',
               type: 'image/png',
               form_factor: 'wide',
-              label: 'MPR Studio Desktop Workspace',
+              label: 'MPR Hub Desktop Workspace',
             },
             {
               src: 'screenshot-mobile.png',
               sizes: '540x960',
               type: 'image/png',
               form_factor: 'narrow',
-              label: 'MPR Studio Mobile Design Studio',
+              label: 'MPR Hub Mobile App',
             },
           ],
         },
@@ -138,7 +154,12 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
+            /^\/google[a-z0-9]+\.html$/i,
+          ],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

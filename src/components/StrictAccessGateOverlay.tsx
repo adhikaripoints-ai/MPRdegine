@@ -88,9 +88,9 @@ export const StrictAccessGateOverlay: React.FC = () => {
                         bn: 'টুলস চালু করতে ভেরিফিকেশন সম্পন্ন করুন',
                       })
                     : pickText(lang, {
-                        en: 'Sign In to Use MPR Studio',
-                        hi: 'एमपीआर स्टूडियो उपयोग करने के लिए लॉगिन करें',
-                        bn: 'এম্পিয়ার স্টুডিও ব্যবহার করতে লগইন করুন',
+                        en: 'Sign In to Use MPR Hub',
+                        hi: 'एमपीआर हब उपयोग करने के लिए लॉगिन करें',
+                        bn: 'এমপিআর হাব ব্যবহার করতে লগইন করুন',
                       })}
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">

@@ -104,7 +104,7 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
   const [filterTab, setFilterTab] = useState<LibraryFilter>('all');
-  const [projectName, setProjectName] = useState(currentProject.title || 'My MPR Studio');
+  const [projectName, setProjectName] = useState(currentProject.title || 'My MPR Hub Project');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
@@ -113,7 +113,7 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setLocalEntries(readLibrary());
-      setProjectName(currentProject.title || 'My MPR Studio');
+      setProjectName(currentProject.title || 'My MPR Hub Project');
       setStatusMessage(null);
     }
   }, [isOpen, currentProject.title]);
@@ -620,7 +620,7 @@ export const SavedProjectsModal: React.FC<SavedProjectsModalProps> = ({
                 </p>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
                   {pickText(lang, {
-                    en: 'Click "Save to Cloud" above to store your canvas in your MPR Studio account and edit it later from any device.',
+                    en: 'Click "Save to Cloud" above to store your canvas in your MPR Hub account and edit it later from any device.',
                     hi: 'अपने डिज़ाइन को अकाउंट में सेव करने के लिए ऊपर "क्लाउड में सेव" पर क्लिक करें।',
                     bn: 'আপনার অ্যাকাউন্টে ডিজাইন সেভ করতে উপরে "ক্লাউডে সেভ করুন" বাটনে ক্লিক করুন।',
                   })}

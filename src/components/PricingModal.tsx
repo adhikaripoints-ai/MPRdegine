@@ -171,9 +171,9 @@ export const PricingModal: React.FC = () => {
 
       setSuccessMsg(
         pickText(lang, {
-          en: 'Payment verified! MPR Studio Pro is now unlocked.',
-          hi: 'भुगतान सत्यापित हो गया! एमपीआर स्टूडियो प्रो अब अनलॉक हो गया है।',
-          bn: 'পেমেন্ট সফলভাবে ভেরিফাই হয়েছে! আপনার এম্পিয়ার স্টুডিও Pro আনলক হয়ে গেছে।',
+          en: 'Payment verified! MPR Hub Pro is now unlocked.',
+          hi: 'भुगतान सत्यापित हो गया! एमपीआर हब प्रो अब अनलॉक हो गया है।',
+          bn: 'পেমেন্ট সফলভাবে ভেরিফাই হয়েছে! আপনার এমপিআর হাব Pro আনলক হয়ে গেছে।',
         })
       );
       clearPendingCallbackResult();
@@ -311,9 +311,9 @@ export const PricingModal: React.FC = () => {
 
           setSuccessMsg(
             pickText(lang, {
-              en: 'Payment verified! MPR Studio Pro is now unlocked.',
-              hi: 'भुगतान सत्यापित हो गया! एमपीआर स्टूडियो प्रो अब अनलॉक हो गया है।',
-              bn: 'পেমেন্ট সফলভাবে ভেরিফাই হয়েছে! আপনার এম্পিয়ার স্টুডিও Pro আনলক হয়ে গেছে।',
+              en: 'Payment verified! MPR Hub Pro is now unlocked.',
+              hi: 'भुगतान सत्यापित हो गया! एमपीआर हब प्रो अब अनलॉक हो गया है।',
+              bn: 'পেমেন্ট সফলভাবে ভেরিফাই হয়েছে! আপনার এমপিআর হাব Pro আনলক হয়ে গেছে।',
             })
           );
           setProcessing(false);
@@ -364,9 +364,9 @@ export const PricingModal: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-bold text-white">
                   {pickText(lang, {
-                    en: 'MPR Studio Pro',
-                    hi: 'एमपीआर स्टूडियो प्रो',
-                    bn: 'এম্পিয়ার স্টুডিও প্রো (Pro)',
+                    en: 'MPR Hub Pro',
+                    hi: 'एमपीआर हब प्रो',
+                    bn: 'এমপিআর হাব প্রো (Pro)',
                   })}
                 </h2>
                 {razorpayConfigured && razorpayAuthStatus !== 'invalid' ? (
@@ -513,7 +513,7 @@ export const PricingModal: React.FC = () => {
                   </div>
                   <div className="text-[11px] text-amber-100/85">
                     {pickText(lang, {
-                      en: 'Every payment must be linked to a verified MPR Studio account so your Pro plan and receipt are safely stored.',
+                      en: 'Every payment must be linked to a verified MPR Hub account so your Pro plan and receipt are safely stored.',
                       hi: 'आपका Pro प्लान और भुगतान रसीद सुरक्षित रखने के लिए पहले साइन इन या रजिस्टर करना आवश्यक है।',
                       bn: 'আপনার Pro সাবস্ক্রিপশন ও পেমেন্ট রসিদ অ্যাকাউন্টে নিরাপদে সেভ রাখতে পেমেন্টের আগে অবশ্যই লগইন বা রেজিস্টার করুন।',
                     })}
@@ -969,7 +969,7 @@ export const PricingModal: React.FC = () => {
                 <Crown className="w-3.5 h-3.5" />
                 <span>
                   {pickText(lang, {
-                    en: 'MPR Studio Pro Unlocks',
+                    en: 'MPR Hub Pro Unlocks',
                     hi: 'प्रो में अतिरिक्त लाभ',
                     bn: 'Pro প্ল্যানে যা যা পাবেন',
                   })}

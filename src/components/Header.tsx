@@ -22,6 +22,8 @@ import {
   BarChart3,
   Clock,
   Lock,
+  Heart,
+  Shirt,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -47,6 +49,8 @@ interface HeaderProps {
   onOpenPhotoStudio?: () => void;
   onOpenAudioStudio?: () => void;
   onOpenBusinessSuite?: () => void;
+  onOpenDatingConnect?: () => void;
+  onOpenCustomPrint?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -68,6 +72,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPhotoStudio,
   onOpenAudioStudio,
   onOpenBusinessSuite,
+  onOpenDatingConnect,
+  onOpenCustomPrint,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -179,9 +185,9 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
           <span className="hidden sm:inline">
             {pickText(lang, {
-              en: 'MPR Studio',
-              hi: 'एमपीआर स्टूडियो',
-              bn: 'এম্পিয়ার স্টুডিও',
+              en: 'MPR Hub',
+              hi: 'एमपीआर हब',
+              bn: 'এমপিআর হাব',
             })}
           </span>
         </a>
@@ -324,6 +330,30 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
         )}
+
+        {onOpenCustomPrint && (
+          <button
+            onClick={onOpenCustomPrint}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-amber-300 font-semibold cursor-pointer"
+          >
+            <Shirt className="w-3.5 h-3.5 text-amber-400" />
+            <span>
+              {pickText(lang, { en: 'Print Mart', hi: 'प्रिंट मार्ट', bn: 'প্রিন্ট মার্ট' })}
+            </span>
+          </button>
+        )}
+
+        {onOpenDatingConnect && (
+          <button
+            onClick={onOpenDatingConnect}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-rose-300 font-semibold cursor-pointer"
+          >
+            <Heart className="w-3.5 h-3.5 text-rose-400" />
+            <span>
+              {pickText(lang, { en: 'Dating & Chat', hi: 'डेटिंग व चैट', bn: 'ডেটিং ও চ্যাট' })}
+            </span>
+          </button>
+        )}
       </nav>
 
       {/* Zone 3: Trilingual Language Switcher + Primary Export Action */}
@@ -437,9 +467,9 @@ export const Header: React.FC<HeaderProps> = ({
             isTrialActive
               ? `5-Minute Free Trial: ${trialMm}:${trialSs} remaining`
               : pickText(lang, {
-                  en: 'MPR Studio Pro',
-                  hi: 'एमपीआर स्टूडियो प्रो',
-                  bn: 'এম্পিয়ার স্টুডিও Pro',
+                  en: 'MPR Hub Pro',
+                  hi: 'एमपीआर हब प्रो',
+                  bn: 'এমপিআর হাব Pro',
                 })
           }
         >

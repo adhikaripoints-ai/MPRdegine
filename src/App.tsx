@@ -41,6 +41,8 @@ import { PdfStudioModal } from './components/PdfStudioModal';
 import { PhotoStudioModal } from './components/PhotoStudioModal';
 import { AudioStudioModal } from './components/AudioStudioModal';
 import { BusinessSuiteModal } from './components/BusinessSuiteModal';
+import { DatingConnectModal } from './components/DatingConnectModal';
+import { CustomPrintModal } from './components/CustomPrintModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -72,6 +74,8 @@ import {
   SlidersHorizontal,
   AudioLines,
   BarChart3,
+  Heart,
+  Shirt,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -138,6 +142,8 @@ export default function App() {
   const [isAudioStudioOpen, setIsAudioStudioOpen] = useState(false);
   const [audioStudioInitialMode, setAudioStudioInitialMode] = useState<'editor' | 'tts'>('editor');
   const [isBusinessSuiteOpen, setIsBusinessSuiteOpen] = useState(false);
+  const [isDatingConnectOpen, setIsDatingConnectOpen] = useState(false);
+  const [isCustomPrintOpen, setIsCustomPrintOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -164,6 +170,12 @@ export default function App() {
         blocked: true,
       });
     }
+
+    const currentCanonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (canonicalEl) canonicalEl.setAttribute('href', currentCanonicalUrl);
+    const ogUrlEl = document.querySelector('meta[property="og:url"]');
+    if (ogUrlEl) ogUrlEl.setAttribute('content', currentCanonicalUrl);
   }, []);
 
   // Strict hard access gate: auto-close all tool modals immediately if trial expires or user signs out
@@ -181,6 +193,8 @@ export default function App() {
     setIsPhotoStudioOpen(false);
     setIsAudioStudioOpen(false);
     setIsBusinessSuiteOpen(false);
+    setIsDatingConnectOpen(false);
+    setIsCustomPrintOpen(false);
     setIsAiImageOpen(false);
     setIsAiCopyOpen(false);
     setIsTemplatesOpen(false);
@@ -854,6 +868,8 @@ export default function App() {
           })
         }
         onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
+        onOpenDatingConnect={() => guardToolAccess(() => setIsDatingConnectOpen(true))}
+        onOpenCustomPrint={() => guardToolAccess(() => setIsCustomPrintOpen(true))}
         onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
         onOpenAiCopy={() => guardToolAccess(() => setIsAiCopyOpen(true))}
         onOpenQrGenerator={() => guardToolAccess(() => setIsQrCodeOpen(true))}
@@ -1214,6 +1230,46 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsCustomPrintOpen(true);
+                }}
+                className="p-3 bg-gradient-to-br from-amber-500/15 to-orange-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors col-span-2"
+              >
+                <Shirt className="w-4 h-4 text-amber-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'MPR Print Mart — Custom T-Shirt, Mug & Cover',
+                    hi: 'MPR प्रिंट मार्ट — कस्टम टी-शर्ट, मग व कवर',
+                    bn: 'MPR প্রিন্ট মার্ট — কাস্টম টি-শার্ট, মগ ও ফোনের কভার',
+                  })}
+                </div>
+                <div className="text-[10px] text-amber-300">
+                  Front &amp; Back Print · Unlimited &amp; Text-to-Design AI
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
+                  setIsDatingConnectOpen(true);
+                }}
+                className="p-3 bg-gradient-to-br from-rose-500/15 to-fuchsia-500/10 border border-rose-500/40 rounded-xl text-left hover:border-rose-400 transition-colors col-span-2"
+              >
+                <Heart className="w-4 h-4 text-rose-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'MPR Connect — Single & Couple Dating + Chat',
+                    hi: 'एमपीआर कनेक्ट — सिंगल व कपल डेटिंग + चैट',
+                    bn: 'এমপিআর কানেক্ট — সিঙ্গেল ও কাপল ডেটিং + চ্যাট',
+                  })}
+                </div>
+                <div className="text-[10px] text-rose-300">
+                  Singles · Couples · Mutual Matches · 1:1, Duo &amp; Group Chat
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   openPricing();
                 }}
                 className="p-3 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/40 rounded-xl text-left hover:border-amber-400 transition-colors"
@@ -1325,6 +1381,8 @@ export default function App() {
           })
         }
         onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
+        onOpenDatingConnect={() => guardToolAccess(() => setIsDatingConnectOpen(true))}
+        onOpenCustomPrint={() => guardToolAccess(() => setIsCustomPrintOpen(true))}
         onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
         onOpenQrCode={() => guardToolAccess(() => setIsQrCodeOpen(true))}
       />
@@ -1468,6 +1526,20 @@ export default function App() {
         onClose={() => setIsBusinessSuiteOpen(false)}
         defaultShopName={project.title}
         onAddToCanvas={(dataUrl, label) => handleAddAsImageLayer(dataUrl, label)}
+      />
+
+      {/* MPR Connect: Single & Couple Dating + All-Type Live Chat */}
+      <DatingConnectModal
+        isOpen={isDatingConnectOpen}
+        onClose={() => setIsDatingConnectOpen(false)}
+      />
+
+      {/* MPR Print Mart: Custom Design-Based T-Shirt, Mug & Phone Cover Studio */}
+      <CustomPrintModal
+        isOpen={isCustomPrintOpen}
+        onClose={() => setIsCustomPrintOpen(false)}
+        mainCanvasSvgRef={svgRef}
+        mainProjectTitle={project.title}
       />
 
       {/* Keyboard Shortcuts & Reset Modal */}

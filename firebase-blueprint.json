@@ -706,6 +706,536 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DatingProfile": {
+      "title": "DatingProfile",
+      "description": "Non-PII Single or Couple dating profile for discovery, matching, and multi-mode chat",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "description": "Profile document ID matching owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["single", "couple"],
+          "description": "Single individual profile or Couple profile"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name (or couple names)",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "number",
+          "description": "Primary age (18 to 99)"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["man", "woman", "non_binary", "couple"],
+          "description": "Gender or couple identity"
+        },
+        "lookingFor": {
+          "type": "string",
+          "enum": ["single_women", "single_men", "everyone", "couples", "friends_and_dates"],
+          "description": "Discovery preference"
+        },
+        "relationshipGoal": {
+          "type": "string",
+          "enum": ["serious", "casual_dating", "couple_meetup", "friendship", "marriage"],
+          "description": "Relationship intention"
+        },
+        "city": {
+          "type": "string",
+          "description": "City or region name",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "occupation": {
+          "type": "string",
+          "description": "Profession or creative role",
+          "maxLength": 60
+        },
+        "education": {
+          "type": "string",
+          "description": "Education or background",
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "description": "About section",
+          "minLength": 5,
+          "maxLength": 400
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Height in cm (0 if hidden, or 120 to 230)"
+        },
+        "drinking": {
+          "type": "string",
+          "enum": ["no", "social", "yes"],
+          "description": "Drinking preference"
+        },
+        "smoking": {
+          "type": "string",
+          "enum": ["no", "social", "yes"],
+          "description": "Smoking preference"
+        },
+        "languages": {
+          "type": "array",
+          "description": "Spoken languages (up to 6)"
+        },
+        "interests": {
+          "type": "array",
+          "description": "Hobbies and dating interests (up to 8)"
+        },
+        "coupleInfo": {
+          "type": "object",
+          "description": "Structured details for Couple Dating mode (partner names, ages, status, duration, vibe, seeking)"
+        },
+        "avatarEmoji": {
+          "type": "string",
+          "description": "Expressive profile emblem",
+          "maxLength": 16
+        },
+        "avatarGradient": {
+          "type": "string",
+          "description": "Card accent theme key",
+          "maxLength": 40
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional compressed thumbnail data URL or HTTPS image URL",
+          "maxLength": 120000
+        },
+        "is18PlusConfirmed": {
+          "type": "boolean",
+          "description": "Mandatory 18+ age attestation"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether profile is visible in discovery"
+        },
+        "privacySettings": {
+          "type": "object",
+          "description": "Granular dating & match privacy controls (photoVisibility, chatPermission, hideAge, hideCity, hideCouplePartnerNames, incognitoDiscovery)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp"
+        }
+      },
+      "required": [
+        "profileId",
+        "ownerUid",
+        "accountType",
+        "displayName",
+        "age",
+        "gender",
+        "lookingFor",
+        "relationshipGoal",
+        "city",
+        "occupation",
+        "education",
+        "bio",
+        "heightCm",
+        "drinking",
+        "smoking",
+        "languages",
+        "interests",
+        "coupleInfo",
+        "avatarEmoji",
+        "avatarGradient",
+        "photoUrl",
+        "is18PlusConfirmed",
+        "active",
+        "privacySettings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DatingBlock": {
+      "title": "DatingBlock",
+      "description": "Owner-isolated dating privacy block record preventing blocked users from liking or starting 1:1 chats",
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "type": "string",
+          "description": "Deterministic ID formatted as blockerUid__blockedUid",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blockerUid": {
+          "type": "string",
+          "description": "Blocking user Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blockedUid": {
+          "type": "string",
+          "description": "Blocked user Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blockedName": {
+          "type": "string",
+          "description": "Short display label of blocked profile for unblock management",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "reason": {
+          "type": "string",
+          "description": "Optional private note for blocking",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when block was created"
+        }
+      },
+      "required": [
+        "blockId",
+        "blockerUid",
+        "blockedUid",
+        "blockedName",
+        "reason",
+        "createdAt"
+      ]
+    },
+    "DatingLike": {
+      "title": "DatingLike",
+      "description": "Directional like, super-connect, or pass record between two dating profiles",
+      "type": "object",
+      "properties": {
+        "likeId": {
+          "type": "string",
+          "description": "Deterministic ID formatted as fromUid__toUid",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "description": "Sender Firebase UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "description": "Recipient Firebase UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "description": "Sender public dating profile name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toName": {
+          "type": "string",
+          "description": "Recipient public dating profile name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fromAccountType": {
+          "type": "string",
+          "enum": ["single", "couple"],
+          "description": "Sender profile mode"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["like", "super_like", "pass"],
+          "description": "Discovery interaction action"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp"
+        }
+      },
+      "required": [
+        "likeId",
+        "fromUid",
+        "toUid",
+        "fromName",
+        "toName",
+        "fromAccountType",
+        "action",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DatingMatch": {
+      "title": "DatingMatch",
+      "description": "Mutual dating match between two verified profiles (single-single, single-couple, or couple-couple)",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "description": "Deterministic sorted pair ID userA__userB",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userA": {
+          "type": "string",
+          "description": "Lexicographically first matched UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userB": {
+          "type": "string",
+          "description": "Lexicographically second matched UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userAName": {
+          "type": "string",
+          "description": "Display name of userA",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "userBName": {
+          "type": "string",
+          "description": "Display name of userB",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "matchType": {
+          "type": "string",
+          "enum": ["single_single", "single_couple", "couple_couple"],
+          "description": "Type of dating match"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "unmatched"],
+          "description": "Current match status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Match creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Match update server timestamp"
+        }
+      },
+      "required": [
+        "matchId",
+        "userA",
+        "userB",
+        "userAName",
+        "userBName",
+        "matchType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Multi-mode real-time chat room supporting Single-to-Single (1:1), Duo/Couple (2-4 members), and Multiple/Group (up to 25 members)",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "Unique chat room identifier",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomType": {
+          "type": "string",
+          "enum": ["single", "duo", "multiple"],
+          "description": "Chat room mode: single (1:1 DM), duo (Couple/Duo 2-4), multiple (Group up to 25)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Chat room title",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "topic": {
+          "type": "string",
+          "description": "Optional chat room subtitle or topic",
+          "maxLength": 140
+        },
+        "creatorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room creator",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of participant Firebase Auth UIDs (max 25)"
+        },
+        "memberNames": {
+          "type": "object",
+          "description": "Map of member UID to public display name"
+        },
+        "maxMembers": {
+          "type": "number",
+          "description": "Maximum allowed participants (2 for single, 2..4 for duo, 2..25 for multiple)"
+        },
+        "isPublicGroup": {
+          "type": "boolean",
+          "description": "Whether verified users can discover and join this duo or multiple group room"
+        },
+        "lastMessageText": {
+          "type": "string",
+          "description": "Preview of the most recent message",
+          "maxLength": 200
+        },
+        "lastMessageSender": {
+          "type": "string",
+          "description": "Display name of the last message sender",
+          "maxLength": 80
+        },
+        "lastMessageAt": {
+          "type": "number",
+          "description": "Epoch milliseconds of the last message"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp"
+        }
+      },
+      "required": [
+        "roomId",
+        "roomType",
+        "title",
+        "topic",
+        "creatorUid",
+        "memberUids",
+        "memberNames",
+        "maxMembers",
+        "isPublicGroup",
+        "lastMessageText",
+        "lastMessageSender",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time chat message inside a Single, Duo, or Multiple chat room",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "description": "Unique message identifier",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "description": "Parent chat room ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Sender Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Sender display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderType": {
+          "type": "string",
+          "enum": ["single", "couple"],
+          "description": "Sender dating mode"
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["text", "icebreaker", "date_invite"],
+          "description": "Message format type"
+        },
+        "text": {
+          "type": "string",
+          "description": "Message body",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "replyToId": {
+          "type": "string",
+          "description": "Optional replied message ID",
+          "maxLength": 128
+        },
+        "replyToText": {
+          "type": "string",
+          "description": "Optional replied snippet",
+          "maxLength": 160
+        },
+        "replyToSender": {
+          "type": "string",
+          "description": "Optional replied sender name",
+          "maxLength": 80
+        },
+        "dateVenue": {
+          "type": "string",
+          "description": "Optional venue for date_invite messages",
+          "maxLength": 100
+        },
+        "dateTimeText": {
+          "type": "string",
+          "description": "Optional date/time text for date_invite messages",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Message creation server timestamp"
+        }
+      },
+      "required": [
+        "messageId",
+        "roomId",
+        "senderUid",
+        "senderName",
+        "senderType",
+        "messageType",
+        "text",
+        "replyToId",
+        "replyToText",
+        "replyToSender",
+        "dateVenue",
+        "dateTimeText",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -748,6 +1278,30 @@
     "/users/{userId}/projects/{projectId}": {
       "schema": { "$ref": "#/entities/CloudProject" },
       "description": "User-owned saved canvas projects synced natively across sessions and devices"
+    },
+    "/dating_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/DatingProfile" },
+      "description": "Non-PII Single and Couple dating discovery profiles"
+    },
+    "/dating_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/DatingBlock" },
+      "description": "Owner-isolated block records for dating safety and privacy"
+    },
+    "/dating_likes/{likeId}": {
+      "schema": { "$ref": "#/entities/DatingLike" },
+      "description": "Directional likes, super-connects, and passes between verified profiles"
+    },
+    "/dating_matches/{matchId}": {
+      "schema": { "$ref": "#/entities/DatingMatch" },
+      "description": "Mutual dating matches between Singles and/or Couples"
+    },
+    "/chat_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Single-to-Single, Duo/Couple, and Multiple/Group real-time chat rooms"
+    },
+    "/chat_rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time messages inside a chat room gated by parent room membership"
     }
   }
 }

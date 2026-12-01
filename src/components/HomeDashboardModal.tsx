@@ -18,6 +18,8 @@ import {
   SlidersHorizontal,
   AudioLines,
   BarChart3,
+  Heart,
+  Shirt,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -40,6 +42,8 @@ interface HomeDashboardModalProps {
   onOpenAudioStudio?: () => void;
   onOpenTextToAudio?: () => void;
   onOpenBusinessSuite?: () => void;
+  onOpenDatingConnect?: () => void;
+  onOpenCustomPrint?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -60,6 +64,8 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenAudioStudio,
   onOpenTextToAudio,
   onOpenBusinessSuite,
+  onOpenDatingConnect,
+  onOpenCustomPrint,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -89,9 +95,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               <h1 className="text-base font-bold text-white flex items-center gap-2 flex-wrap">
                 <span>
                   {pickText(lang, {
-                    en: 'MPR Studio',
-                    hi: 'एमपीआर स्टूडियो',
-                    bn: 'এম্পিয়ার স্টুডিও',
+                    en: 'MPR Hub',
+                    hi: 'एमपीआर हब',
+                    bn: 'এমপিআর হাব',
                   })}
                 </span>
                 <span className="text-[10px] font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-full">
@@ -195,23 +201,23 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
             <div className="max-w-xl space-y-1.5 z-10 relative">
               <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
                 {pickText(lang, {
-                  en: 'Welcome to MPR Studio · नमस्ते · স্বাগতম',
-                  hi: 'एमपीआर स्टूडियो में आपका स्वागत है · Welcome · স্বাগতম',
-                  bn: 'এম্পিয়ার স্টুডিওতে স্বাগতম · नमस्ते · Welcome',
+                  en: 'Welcome to MPR Hub · All-Variety Creative & Print Platform',
+                  hi: 'एमपीआर हब में आपका स्वागत है · ऑल-वैरायटी डिजिटल व प्रिंट प्लेटफ़ॉर्म',
+                  bn: 'এমপিআর হাব-এ স্বাগতম · অল-ভ্যারাইটি ডিজাইন, প্রিন্ট ও কমার্স প্ল্যাটফর্ম',
                 })}
               </span>
               <h2 className="text-lg sm:text-xl font-extrabold text-white">
                 {pickText(lang, {
-                  en: 'Create Business Banners, Logos & Ads in Seconds',
-                  hi: 'अपने व्यापार के बैनर, लोगो और विज्ञापन मिनटों में बनाएँ',
-                  bn: 'আপনার ব্যবসার ব্যানার, লোগো ও বিজ্ঞাপন তৈরি করুন নিমিষেই',
+                  en: 'Create Banners, Logos, Custom Printed Merch & More',
+                  hi: 'बैनर, लोगो, कस्टम प्रिंटेड टी-शर्ट/मग और विज्ञापन मिनटों में बनाएँ',
+                  bn: 'ব্যানার, লোগো, কাস্টম টি-শার্ট/মগ/ফোন কভার প্রিন্ট ও ডিজাইন তৈরি করুন',
                 })}
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {pickText(lang, {
-                  en: 'Generate real AI backdrops with MPR AI Studio. Keep business names, prices, and Hindi/Bengali/English text in 100% editable vector layers.',
-                  hi: 'एमपीआर AI स्टूडियो से असली AI बैकग्राउंड बनाएँ। व्यापार का नाम, कीमत, और हिन्दी/বাংলা/English टेक्स्ट 100% एडिटेबल लेयर्स में सुरक्षित रखें।',
-                  bn: 'এম্পিয়ার স্টুডিও দিয়ে আসল AI ছবি তৈরি করুন। ব্যবসার নাম, দাম এবং বাংলা/हिन्दी/English লেখা ১০০% এডিটেবল ভেক্টর লেয়ারে রাখুন।',
+                  en: 'All-in-one MPR Hub: Custom T-shirt/Mug/Phone Cover Print Mart, AI & Indic Graphic Tools, PDF/Photo/Audio Suites, Shop Office & Community Connect.',
+                  hi: 'ऑल-इन-वन एमपीआर हब: कस्टम टी-शर्ट/मग/फ़ोन कवर प्रिंट मार्ट, AI व इंडिक डिज़ाइन, PDF/फ़ोटो/ऑडियो, शॉप ऑफिस और कम्युनिटी कनेक्ट।',
+                  bn: 'সব কিছু একসাথে এমপিআর হাব-এ: কাস্টম টি-শার্ট/মগ/ফোনের কভার প্রিন্ট মার্ট, AI ও বাংলা গ্রাফিক্স, PDF/ফটো/অডিও, শপ অফিস এবং কানেক্ট।',
                 })}
               </p>
             </div>
@@ -608,6 +614,84 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
             </div>
           </div>
 
+          {/* Quick Feature: MPR Print Mart — Custom T-Shirt, Mug, Phone Back Cover Printing */}
+          {onOpenCustomPrint && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenCustomPrint();
+              }}
+              className="p-4 bg-gradient-to-r from-amber-500/15 via-slate-950 to-orange-500/10 border border-amber-500/45 hover:border-amber-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0 group-hover:scale-105 transition-transform">
+                  <Shirt className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors flex items-center gap-2 flex-wrap">
+                    <span>
+                      {pickText(lang, {
+                        en: 'MPR Print Mart — Custom T-Shirt, Mug & Phone Cover',
+                        hi: 'MPR प्रिंट मार्ट — कस्टम टी-शर्ट, मग और फ़ोन बैक कवर',
+                        bn: 'MPR প্রিন্ট মার্ট — কাস্টম টি-শার্ট, মগ ও ফোনের ব্যাক কভার',
+                      })}
+                    </span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      Front &amp; Back · Text-to-Design
+                    </span>
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Customize T-Shirts (Front & Back), Mugs, Phone Back Covers, Hoodies, Tote Bags & Cushions with unlimited + AI text-generated designs.',
+                      hi: 'टी-शर्ट (फ्रंट व बैक), मग, फ़ोन बैक कवर, हुडी व कुशन पर अनलिमिटेड व कस्टमर टेक्स्ट-टू-डिज़ाइन AI प्रिंट करें।',
+                      bn: 'টি-শার্ট (সামনে ও পেছনে), মগ, ফোনের ব্যাক কভার, হুডি ও কুশনে আনলিমিটেড এবং কাস্টমারের লেখা থেকে AI ডিজাইন প্রিন্ট করুন।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
+          {/* Quick Feature: MPR Connect — Single & Couple Dating + Multi-Mode Live Chat */}
+          {onOpenDatingConnect && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenDatingConnect();
+              }}
+              className="p-4 bg-gradient-to-r from-rose-500/15 via-slate-950 to-fuchsia-500/10 border border-rose-500/40 hover:border-rose-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 shrink-0 group-hover:scale-105 transition-transform">
+                  <Heart className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-rose-300 transition-colors flex items-center gap-2 flex-wrap">
+                    <span>
+                      {pickText(lang, {
+                        en: 'MPR Connect — Single & Couple Dating + Live Chat',
+                        hi: 'एमपीआर कनेक्ट — सिंगल व कपल डेटिंग + लाइव चैट',
+                        bn: 'এমপিআর কানেক্ট — সিঙ্গেল ও কাপল ডেটিং + লাইভ চ্যাট',
+                      })}
+                    </span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                      1:1 · Duo · Group Chat
+                    </span>
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Verified 18+ Single & Couple profiles, Likes & Mutual Matches, plus real-time Single-to-Single, Duo & Group chats.',
+                      hi: 'वेरिफाइड 18+ सिंगल व कपल प्रोफाइल, लाइक व मैच, और रियल-टाइम 1:1, डुओ और ग्रुप चैट।',
+                      bn: 'ভেরিফাইড ১৮+ সিঙ্গেল ও কাপল প্রোফাইল, লাইক ও মিউচুয়াল ম্যাচ এবং রিয়েল-টাইম ১:১, ডুও ও গ্রুপ চ্যাট।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
+
           {/* Bharat Design Pro Subscription Card */}
           <div
             onClick={() => {
@@ -631,9 +715,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                         })
                       : isPaidPro
                       ? pickText(lang, {
-                          en: 'MPR Studio Pro Active',
-                          hi: 'एमपीआर स्टूडियो प्रो सक्रिय',
-                          bn: 'এম্পিয়ার স্টুডিও Pro চালু আছে',
+                          en: 'MPR Hub Pro Active',
+                          hi: 'एमपीआर हब प्रो सक्रिय',
+                          bn: 'এমপিআর হাব Pro চালু আছে',
                         })
                       : isTrialActive
                       ? pickText(lang, {
@@ -642,9 +726,9 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                           bn: `৫ মিনিট ট্রায়াল চালু (${String(Math.floor(trialSecondsRemaining / 60)).padStart(2, '0')}:${String(trialSecondsRemaining % 60).padStart(2, '0')} বাকি)`,
                         })
                       : pickText(lang, {
-                          en: 'Upgrade to MPR Studio Pro',
-                          hi: 'एमपीआर स्टूडियो प्रो में अपग्रेड करें',
-                          bn: 'এম্পিয়ার স্টুডিও Pro-তে আপগ্রেড করুন',
+                          en: 'Upgrade to MPR Hub Pro',
+                          hi: 'एमपीआर हब प्रो में अपग्रेड करें',
+                          bn: 'এমপিআর হাব Pro-তে আপগ্রেড করুন',
                         })}
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
