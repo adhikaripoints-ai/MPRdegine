@@ -239,7 +239,7 @@ export const PdfStudioModal: React.FC<PdfStudioModalProps> = ({
         pdfBytes = await createPdfFromImages(
           [{ bytes: pngBytes, mimeType: 'image/png' }],
           pagePreset,
-          createTitle || 'MPR Studio'
+          createTitle || 'MPR Hub'
         );
       } else if (createSource === 'images') {
         if (queuedImages.length === 0) {

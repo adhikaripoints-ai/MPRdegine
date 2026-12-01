@@ -373,7 +373,7 @@ export const AiImageModal: React.FC<AiImageModalProps> = ({
           imageData: generatedImage,
           format,
           filename,
-          watermarkText: 'MPR Studio',
+          watermarkText: 'MPR Hub',
           subtleOnly: isPro,
         }),
       });

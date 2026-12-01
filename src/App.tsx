@@ -1237,7 +1237,7 @@ export default function App() {
                 <Shirt className="w-4 h-4 text-amber-400 mb-1" />
                 <div className="font-bold text-white">
                   {pickText(lang, {
-                    en: 'MPR Print Mart — Custom T-Shirt, Mug & Cover',
+                    en: 'MPR Hub Print Mart — Custom T-Shirt, Mug & Cover',
                     hi: 'MPR प्रिंट मार्ट — कस्टम टी-शर्ट, मग व कवर',
                     bn: 'MPR প্রিন্ট মার্ট — কাস্টম টি-শার্ট, মগ ও ফোনের কভার',
                   })}

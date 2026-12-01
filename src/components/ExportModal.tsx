@@ -118,9 +118,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         const pdfBytes = await createPdfFromImages(
           [{ bytes: pngBytes, mimeType: 'image/png' }],
           pdfPageSize,
-          project.title || 'MPR Studio'
+          project.title || 'MPR Hub'
         );
-        triggerPdfDownload(pdfBytes, `${project.title || 'mpr-studio'}.pdf`);
+        triggerPdfDownload(pdfBytes, `${project.title || 'mpr-hub'}.pdf`);
         setExporting(false);
         return;
       }
@@ -162,7 +162,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   imageData: rawDataUrl,
                   format,
                   filename,
-                  watermarkText: 'MPR Studio',
+                  watermarkText: 'MPR Hub',
                   subtleOnly: isPro || isAdmin,
                 }),
               });
@@ -302,9 +302,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const shareText = pickText(lang, {
-    en: `Check out "${project.title || 'MPR Studio'}" created with MPR Studio!`,
-    hi: `एमपीआर स्टूडियो से बनाया गया मेरा नया डिज़ाइन "${project.title || 'एमपीआर स्टूडियो'}" देखें!`,
-    bn: `এম্পিয়ার স্টুডিও দিয়ে তৈরি করা আমার নতুন ডিজাইন "${project.title || 'এম্পিয়ার স্টুডিও'}" দেখুন!`,
+    en: `Check out "${project.title || 'MPR Hub'}" created with MPR Hub!`,
+    hi: `एमपीआर हब से बनाया गया मेरा नया डिज़ाइन "${project.title || 'एमपीআর हब'}" देखें!`,
+    bn: `এমপিআর হাব দিয়ে তৈরি করা আমার নতুন ডিজাইন "${project.title || 'এমপিআর হাব'}" দেখুন!`,
   });
   const sharePageUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -315,7 +315,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const file = await renderDesignPngFile();
       if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({
-          title: project.title || 'MPR Studio',
+          title: project.title || 'MPR Hub',
           text: shareText,
           files: [file],
         });
@@ -537,9 +537,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         if (locked) {
                           openPricing(
                             pickText(lang, {
-                              en: 'Activate an MPR Studio Pro subscription for uninterrupted 2x HD and 3x Ultra-HD flex-board exports.',
-                              hi: '2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट जारी रखने के लिए एमपीआर स्टूडियो प्रो लें।',
-                              bn: '2x HD ও 3x Ultra-HD ফ্লেক্স প্রিন্ট এক্সপোর্ট পেতে এম্পিয়ার স্টুডিও প্রো সাবস্ক্রিপশন নিন।',
+                              en: 'Activate an MPR Hub Pro subscription for uninterrupted 2x HD and 3x Ultra-HD flex-board exports.',
+                              hi: '2x HD और 3x अल्ट्रा-HD प्रिंट एक्सपोर्ट जारी रखने के लिए एमपीआर हब प्रो लें।',
+                              bn: '2x HD ও 3x Ultra-HD ফ্লেক্স প্রিন্ট এক্সপোর্ট পেতে এমপিআর হাব প্রো সাবস্ক্রিপশন নিন।',
                             })
                           );
                           return;

@@ -270,7 +270,7 @@ export async function handleCreateCheckout(
           quantity: 1,
           customer_notify: 1,
           notes: {
-            app: 'MPR Studio',
+            app: 'MPR Hub',
             planId: plan.id,
             planName: plan.name.en,
             customerUid,
@@ -321,7 +321,7 @@ export async function handleCreateCheckout(
         currency: 'INR',
         receipt: `bd_${receiptSlug}_${Date.now()}`.slice(0, 40),
         notes: {
-          app: 'MPR Studio',
+          app: 'MPR Hub',
           planId: plan.id,
           planName: plan.name.en,
           durationDays: String(plan.durationDays),

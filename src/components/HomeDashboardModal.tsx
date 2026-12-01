@@ -631,7 +631,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
                   <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors flex items-center gap-2 flex-wrap">
                     <span>
                       {pickText(lang, {
-                        en: 'MPR Print Mart — Custom T-Shirt, Mug & Phone Cover',
+                        en: 'MPR Hub Print Mart — Custom T-Shirt, Mug & Phone Cover',
                         hi: 'MPR प्रिंट मार्ट — कस्टम टी-शर्ट, मग और फ़ोन बैक कवर',
                         bn: 'MPR প্রিন্ট মার্ট — কাস্টম টি-শার্ট, মগ ও ফোনের ব্যাক কভার',
                       })}

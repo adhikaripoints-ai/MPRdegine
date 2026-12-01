@@ -702,7 +702,7 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({
             audioData: audioDataUrl,
             filename,
             audibleChime: !isPro && !isAdmin,
-            creatorLabel: 'MPR Studio',
+            creatorLabel: 'MPR Hub',
           }),
         });
         if (wmRes.ok) {

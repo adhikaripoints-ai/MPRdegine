@@ -105,7 +105,7 @@ app.use((req, res, next) => {
     return res.status(403).json({
       success: false,
       code: 'SECURITY_BLOCKED',
-      error: 'Access denied by MPR Studio Security Shield.',
+      error: 'Access denied by MPR Hub Security Shield.',
     });
   }
   next();
@@ -178,7 +178,7 @@ app.use('/api/', (req, res, next) => {
     return res.status(403).json({
       success: false,
       code: 'BOT_ATTACK_BLOCKED',
-      error: 'Request blocked by MPR Studio WAF & Bot Shield.',
+      error: 'Request blocked by MPR Hub WAF & Bot Shield.',
     });
   }
 
@@ -204,7 +204,7 @@ app.use('/api/', (req, res, next) => {
     return res.status(403).json({
       success: false,
       code: 'SECURITY_BLOCKED',
-      error: 'Request blocked by MPR Studio Security Shield.',
+      error: 'Request blocked by MPR Hub Security Shield.',
     });
   }
 
@@ -401,7 +401,7 @@ app.post('/api/text-to-audio', async (req, res) => {
     const wm = await applyFfmpegAudioWatermark(rawBuf, {
       inputFormat: 'wav',
       audibleChime: req.body?.watermark !== false,
-      creatorLabel: 'MPR Studio',
+      creatorLabel: 'MPR Hub',
     });
     const signed = await protectAndSignGeneratedMedia({
       bytes: new Uint8Array(wm.buffer),
@@ -467,7 +467,7 @@ app.post('/api/generate-image', async (req, res) => {
     }
     try {
       const wmResult = await applySharpImageWatermark(parsed.buffer, {
-        watermarkText: 'MPR Studio',
+        watermarkText: 'MPR Hub',
         subtleOnly: watermark === false,
       });
       const signed = await protectAndSignGeneratedMedia({
@@ -1241,7 +1241,7 @@ app.post('/api/media/watermark-image', async (req, res) => {
   try {
     const format = req.body?.format === 'jpeg' ? 'jpeg' : req.body?.format === 'webp' ? 'webp' : 'png';
     const wm = await applySharpImageWatermark(parsed.buffer, {
-      watermarkText: typeof req.body?.watermarkText === 'string' ? req.body.watermarkText : 'MPR Studio',
+      watermarkText: typeof req.body?.watermarkText === 'string' ? req.body.watermarkText : 'MPR Hub',
       format,
       subtleOnly: Boolean(req.body?.subtleOnly),
     });
@@ -1283,7 +1283,7 @@ app.post('/api/media/watermark-audio', async (req, res) => {
   const wm = await applyFfmpegAudioWatermark(parsed.buffer, {
     inputFormat: parsed.mimeType.includes('mpeg') ? 'mp3' : 'wav',
     audibleChime: req.body?.audibleChime !== false,
-    creatorLabel: typeof req.body?.creatorLabel === 'string' ? req.body.creatorLabel : 'MPR Studio',
+    creatorLabel: typeof req.body?.creatorLabel === 'string' ? req.body.creatorLabel : 'MPR Hub',
   });
   const signed = await protectAndSignGeneratedMedia({
     bytes: new Uint8Array(wm.buffer),
@@ -1567,7 +1567,7 @@ async function startServer() {
     });
 
     httpServer.listen(PORT, '0.0.0.0', () => {
-      console.log(`MPR Studio server listening on http://0.0.0.0:${PORT}`);
+      console.log(`MPR Hub server listening on http://0.0.0.0:${PORT}`);
     });
 
     await vitePromise;
@@ -1578,7 +1578,7 @@ async function startServer() {
     });
 
     httpServer.listen(PORT, '0.0.0.0', () => {
-      console.log(`MPR Studio server listening on http://0.0.0.0:${PORT}`);
+      console.log(`MPR Hub server listening on http://0.0.0.0:${PORT}`);
     });
   }
 }

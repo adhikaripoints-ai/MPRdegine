@@ -92,7 +92,7 @@ const QUICK_SCRIPTS: Array<{
   {
     id: 'en_reel',
     label: { en: 'English Brand Intro', hi: 'अंग्रेज़ी ब्रांड इंट्रो', bn: 'ইংরেজি ব্র্যান্ড ইন্ট্রো' },
-    text: 'Welcome to MPR Studio. Create festival banners, GST bills, and studio-grade audio promos in minutes.',
+    text: 'Welcome to MPR Hub. Create custom print merch, festival banners, GST bills, and studio-grade audio promos in minutes.',
     style: 'Crisp, modern commercial voiceover',
     voice: 'Zephyr',
   },
@@ -265,7 +265,7 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
               ? '2-Speaker Dialogue · 24kHz WAV'
               : mode === 'voice_design'
               ? 'Voice Design · 24kHz WAV'
-              : 'MPR Studio Voice · 24kHz WAV',
+              : 'MPR Hub Voice · 24kHz WAV',
           voiceLabel: json.voiceLabel || voiceName,
           title:
             mode === 'dialogue'

@@ -45,7 +45,7 @@ export const onRequest = async (context: {
       {
         success: false,
         code: 'SECURITY_BLOCKED',
-        error: 'Access denied by MPR Studio Security Shield.',
+        error: 'Access denied by MPR Hub Security Shield.',
       },
       403
     );
@@ -87,7 +87,7 @@ export const onRequest = async (context: {
         {
           success: false,
           code: 'BOT_ATTACK_BLOCKED',
-          error: 'Request blocked by MPR Studio WAF & Bot Shield.',
+          error: 'Request blocked by MPR Hub WAF & Bot Shield.',
         },
         403
       );
@@ -110,7 +110,7 @@ export const onRequest = async (context: {
         {
           success: false,
           code: 'SECURITY_BLOCKED',
-          error: 'Request blocked by MPR Studio Security Shield.',
+          error: 'Request blocked by MPR Hub Security Shield.',
         },
         403
       );
@@ -139,7 +139,7 @@ export const onRequest = async (context: {
               {
                 success: false,
                 code: 'SECURITY_BLOCKED',
-                error: 'Request blocked by MPR Studio Security Shield.',
+                error: 'Request blocked by MPR Hub Security Shield.',
               },
               403
             );

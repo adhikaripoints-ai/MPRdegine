@@ -293,7 +293,7 @@ export async function handleTextToAudio(
         audioBase64,
         mimeType: audioPart?.inlineData?.mimeType || 'audio/wav',
         engineLabel:
-          mode === 'voice_design' ? 'MPR Voice Design' : 'MPR Studio Voice',
+          mode === 'voice_design' ? 'MPR Hub Voice Design' : 'MPR Hub Voice',
         voiceLabel: voiceName,
       },
     };

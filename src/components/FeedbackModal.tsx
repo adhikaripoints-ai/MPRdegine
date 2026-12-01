@@ -382,7 +382,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                     {pickText(lang, {
                       en: 'Your message is synced directly with the MPR Hub team. Check "My Inbox" anytime for status updates and official replies.',
                       hi: 'आपका संदेश सीधे एमपीआर हब टीम तक पहुँच गया है। जवाब देखने के लिए "मेरा इनबॉक्स" खोलें।',
-                      bn: 'আপনার বার্তা সরাসরি এম্পিয়ার স্টুডিও টিমের কাছে পৌঁছেছে। স্ট্যাটাস ও উত্তর দেখতে "আমার ইনबॉक्स" দেখুন।',
+                      bn: 'আপনার বার্তা সরাসরি এমপিআর হাব টিমের কাছে পৌঁছেছে। স্ট্যাটাস ও উত্তর দেখতে "আমার ইনবক্স" দেখুন।',
                     })}
                   </p>
                 </div>

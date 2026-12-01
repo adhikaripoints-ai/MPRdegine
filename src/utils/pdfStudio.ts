@@ -121,7 +121,7 @@ const PAGE_DIMENSIONS: Record<Exclude<PdfPagePreset, 'match'>, [number, number]>
 export async function createPdfFromImages(
   images: Array<{ bytes: Uint8Array; mimeType: 'image/png' | 'image/jpeg' }>,
   preset: PdfPagePreset,
-  title = 'MPR Studio PDF'
+  title = 'MPR Hub PDF'
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(title);
@@ -438,7 +438,7 @@ export async function mergeDocumentsToPdf(
   }>
 ): Promise<Uint8Array> {
   const merged = await PDFDocument.create();
-  merged.setTitle('MPR Studio Merged PDF');
+  merged.setTitle('MPR Hub Merged PDF');
   merged.setCreator('MPR PDF Studio');
 
   for (const item of items) {
