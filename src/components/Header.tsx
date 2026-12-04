@@ -24,6 +24,7 @@ import {
   Lock,
   Heart,
   Shirt,
+  Clapperboard,
 } from 'lucide-react';
 import { DesignMode, AppLanguage } from '../types/design';
 import { useLanguage, UI_TRANSLATIONS, LANGUAGE_LABELS, pickText } from '../i18n/LanguageContext';
@@ -51,6 +52,7 @@ interface HeaderProps {
   onOpenBusinessSuite?: () => void;
   onOpenDatingConnect?: () => void;
   onOpenCustomPrint?: () => void;
+  onOpenCreatorStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenAiCopy: () => void;
   onOpenQrGenerator?: () => void;
@@ -74,6 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenBusinessSuite,
   onOpenDatingConnect,
   onOpenCustomPrint,
+  onOpenCreatorStudio,
   onOpenTemplates,
   onOpenAiCopy,
   onOpenQrGenerator,
@@ -339,6 +342,22 @@ export const Header: React.FC<HeaderProps> = ({
             <Shirt className="w-3.5 h-3.5 text-amber-400" />
             <span>
               {pickText(lang, { en: 'Print Mart', hi: 'प्रिंट मार्ट', bn: 'প্রিন্ট মার্ট' })}
+            </span>
+          </button>
+        )}
+
+        {onOpenCreatorStudio && (
+          <button
+            onClick={onOpenCreatorStudio}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 text-rose-300 font-semibold cursor-pointer"
+          >
+            <Clapperboard className="w-3.5 h-3.5 text-rose-400" />
+            <span>
+              {pickText(lang, {
+                en: 'YT & FB Studio',
+                hi: 'YT व FB स्टूडियो',
+                bn: 'YT ও FB স্টুডিও',
+              })}
             </span>
           </button>
         )}

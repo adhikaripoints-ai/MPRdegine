@@ -36,6 +36,7 @@ interface AudioStudioModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'editor' | 'tts';
+  initialTtsText?: string;
 }
 
 type AudioTab = 'noise' | 'edit' | 'presets';
@@ -128,6 +129,7 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({
   isOpen,
   onClose,
   initialMode = 'editor',
+  initialTtsText,
 }) => {
   const { lang } = useLanguage();
   const { isAdmin } = useAuth();
@@ -868,7 +870,10 @@ export const AudioStudioModal: React.FC<AudioStudioModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {studioMode === 'tts' ? (
-            <TextToAudioPanel onLoadIntoEditor={handleLoadGeneratedTts} />
+            <TextToAudioPanel
+              onLoadIntoEditor={handleLoadGeneratedTts}
+              initialScriptText={initialTtsText}
+            />
           ) : (
             <>
           {/* 1. Voice Recorder & Upload Bar */}

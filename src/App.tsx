@@ -43,6 +43,7 @@ import { AudioStudioModal } from './components/AudioStudioModal';
 import { BusinessSuiteModal } from './components/BusinessSuiteModal';
 import { DatingConnectModal } from './components/DatingConnectModal';
 import { CustomPrintModal } from './components/CustomPrintModal';
+import { CreatorStudioModal } from './components/CreatorStudioModal';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -76,6 +77,7 @@ import {
   BarChart3,
   Heart,
   Shirt,
+  Clapperboard,
 } from 'lucide-react';
 
 const AUTOSAVE_STORAGE_KEY = 'bharat_design_autosave_v1';
@@ -141,9 +143,11 @@ export default function App() {
   const [isPhotoStudioOpen, setIsPhotoStudioOpen] = useState(false);
   const [isAudioStudioOpen, setIsAudioStudioOpen] = useState(false);
   const [audioStudioInitialMode, setAudioStudioInitialMode] = useState<'editor' | 'tts'>('editor');
+  const [ttsPrefillText, setTtsPrefillText] = useState<string | undefined>(undefined);
   const [isBusinessSuiteOpen, setIsBusinessSuiteOpen] = useState(false);
   const [isDatingConnectOpen, setIsDatingConnectOpen] = useState(false);
   const [isCustomPrintOpen, setIsCustomPrintOpen] = useState(false);
+  const [isCreatorStudioOpen, setIsCreatorStudioOpen] = useState(false);
   const [isAiImageOpen, setIsAiImageOpen] = useState(false);
   const [isAiCopyOpen, setIsAiCopyOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -195,6 +199,7 @@ export default function App() {
     setIsBusinessSuiteOpen(false);
     setIsDatingConnectOpen(false);
     setIsCustomPrintOpen(false);
+    setIsCreatorStudioOpen(false);
     setIsAiImageOpen(false);
     setIsAiCopyOpen(false);
     setIsTemplatesOpen(false);
@@ -696,6 +701,20 @@ export default function App() {
     setMobileTab('canvas');
   };
 
+  // Apply Creator Studio Thumbnail to Main Canvas Workspace
+  const handleApplyThumbnailProject = (thumbProject: DesignProject) => {
+    setProject(thumbProject);
+    setCurrentMode('advertisement');
+    setMobileTab('canvas');
+  };
+
+  // Send Generated Video Script straight to Text-to-Audio Voiceover Studio
+  const handleSendScriptToVoiceover = (scriptText: string) => {
+    setTtsPrefillText(scriptText);
+    setAudioStudioInitialMode('tts');
+    setIsAudioStudioOpen(true);
+  };
+
   // Load Saved Project from My Designs Library
   const handleLoadSavedProject = (loaded: DesignProject) => {
     setProject(loaded);
@@ -870,6 +889,7 @@ export default function App() {
         onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
         onOpenDatingConnect={() => guardToolAccess(() => setIsDatingConnectOpen(true))}
         onOpenCustomPrint={() => guardToolAccess(() => setIsCustomPrintOpen(true))}
+        onOpenCreatorStudio={() => guardToolAccess(() => setIsCreatorStudioOpen(true))}
         onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
         onOpenAiCopy={() => guardToolAccess(() => setIsAiCopyOpen(true))}
         onOpenQrGenerator={() => guardToolAccess(() => setIsQrCodeOpen(true))}
@@ -1250,6 +1270,26 @@ export default function App() {
               <button
                 onClick={() => {
                   setMobileTab('canvas');
+                  setIsCreatorStudioOpen(true);
+                }}
+                className="p-3 bg-gradient-to-br from-rose-500/15 to-amber-500/10 border border-rose-500/40 rounded-xl text-left hover:border-rose-400 transition-colors col-span-2"
+              >
+                <Clapperboard className="w-4 h-4 text-rose-400 mb-1" />
+                <div className="font-bold text-white">
+                  {pickText(lang, {
+                    en: 'YouTube & Facebook Script, Story & Thumbnail Studio',
+                    hi: 'YouTube व Facebook स्क्रिप्ट, कहानी व थंबनेल स्टूडियो',
+                    bn: 'YouTube ও Facebook স্ক্রিপ্ট, গল্প ও থাম্বনেল স্টুডিও',
+                  })}
+                </div>
+                <div className="text-[10px] text-rose-300">
+                  Scripts · Stories · Voiceover · 16:9 &amp; 9:16 Thumbnails
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileTab('canvas');
                   setIsDatingConnectOpen(true);
                 }}
                 className="p-3 bg-gradient-to-br from-rose-500/15 to-fuchsia-500/10 border border-rose-500/40 rounded-xl text-left hover:border-rose-400 transition-colors col-span-2"
@@ -1383,6 +1423,7 @@ export default function App() {
         onOpenBusinessSuite={() => guardToolAccess(() => setIsBusinessSuiteOpen(true))}
         onOpenDatingConnect={() => guardToolAccess(() => setIsDatingConnectOpen(true))}
         onOpenCustomPrint={() => guardToolAccess(() => setIsCustomPrintOpen(true))}
+        onOpenCreatorStudio={() => guardToolAccess(() => setIsCreatorStudioOpen(true))}
         onOpenTemplates={() => guardToolAccess(() => setIsTemplatesOpen(true))}
         onOpenQrCode={() => guardToolAccess(() => setIsQrCodeOpen(true))}
       />
@@ -1518,6 +1559,7 @@ export default function App() {
         isOpen={isAudioStudioOpen}
         onClose={() => setIsAudioStudioOpen(false)}
         initialMode={audioStudioInitialMode}
+        initialTtsText={ttsPrefillText}
       />
 
       {/* Bharat Business & Shop Office Suite */}
@@ -1540,6 +1582,15 @@ export default function App() {
         onClose={() => setIsCustomPrintOpen(false)}
         mainCanvasSvgRef={svgRef}
         mainProjectTitle={project.title}
+      />
+
+      {/* YouTube & Facebook Content Script, Story & Thumbnail Studio */}
+      <CreatorStudioModal
+        isOpen={isCreatorStudioOpen}
+        onClose={() => setIsCreatorStudioOpen(false)}
+        onApplyThumbnailProject={handleApplyThumbnailProject}
+        onSendScriptToVoiceover={handleSendScriptToVoiceover}
+        defaultChannelName={userProfile?.displayName || 'MPR Hub Creator'}
       />
 
       {/* Keyboard Shortcuts & Reset Modal */}

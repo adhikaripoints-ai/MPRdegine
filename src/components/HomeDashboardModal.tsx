@@ -20,6 +20,7 @@ import {
   BarChart3,
   Heart,
   Shirt,
+  Clapperboard,
 } from 'lucide-react';
 import { useLanguage, UI_TRANSLATIONS, pickText } from '../i18n/LanguageContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
@@ -44,6 +45,7 @@ interface HomeDashboardModalProps {
   onOpenBusinessSuite?: () => void;
   onOpenDatingConnect?: () => void;
   onOpenCustomPrint?: () => void;
+  onOpenCreatorStudio?: () => void;
   onOpenTemplates: () => void;
   onOpenQrCode?: () => void;
 }
@@ -66,6 +68,7 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
   onOpenBusinessSuite,
   onOpenDatingConnect,
   onOpenCustomPrint,
+  onOpenCreatorStudio,
   onOpenTemplates,
   onOpenQrCode,
 }) => {
@@ -613,6 +616,42 @@ export const HomeDashboardModal: React.FC<HomeDashboardModalProps> = ({
               )}
             </div>
           </div>
+
+          {/* Quick Feature: YouTube & Facebook Script, Story & Thumbnail Studio */}
+          {onOpenCreatorStudio && (
+            <div
+              onClick={() => {
+                onClose();
+                onOpenCreatorStudio();
+              }}
+              className="p-4 bg-gradient-to-r from-rose-500/15 via-slate-950 to-amber-500/10 border border-rose-500/45 hover:border-rose-400 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 shrink-0 group-hover:scale-105 transition-transform">
+                  <Clapperboard className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white group-hover:text-rose-300 transition-colors flex items-center gap-2 flex-wrap">
+                    <span>
+                      {pickText(lang, {
+                        en: 'Creator Content & Thumbnail Studio (YouTube · Facebook · Reels)',
+                        hi: 'क्रिएटर स्क्रिप्ट, कहानी व थंबनेल स्टूडियो (YouTube · Facebook · Reels)',
+                        bn: 'ক্রিয়েটর স্ক্রিপ্ট, গল্প ও থাম্বনেল স্টুডিও (YouTube · Facebook · Reels)',
+                      })}
+                    </span>
+                  </h4>
+                  <p className="text-xs text-slate-400">
+                    {pickText(lang, {
+                      en: 'Generate hooks, full video scripts, stories, scenes, voiceover & 16:9 / 9:16 thumbnails in EN, HI or BN.',
+                      hi: 'हुक, वीडियो स्क्रिप्ट, कहानी, सीन, वॉइसओवर व 16:9 / 9:16 थंबनेल एक साथ बनाएँ।',
+                      bn: 'ভিডিও স্ক্রিপ্ট, গল্প, সিন, ভয়েসওভার এবং ১৬:৯ / ৯:১৬ থাম্বনেল সব একসাথে তৈরি করুন।',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 transition-colors shrink-0 ml-2" />
+            </div>
+          )}
 
           {/* Quick Feature: MPR Print Mart — Custom T-Shirt, Mug, Phone Back Cover Printing */}
           {onOpenCustomPrint && (

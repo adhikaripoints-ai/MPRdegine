@@ -20,6 +20,7 @@ type VoiceId = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
 
 interface TextToAudioPanelProps {
   onLoadIntoEditor: (blob: Blob, title: string) => Promise<void> | void;
+  initialScriptText?: string;
 }
 
 const VOICES: Array<{
@@ -116,6 +117,7 @@ function base64ToWavBlob(base64: string, mimeType = 'audio/wav'): Blob {
 
 export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
   onLoadIntoEditor,
+  initialScriptText,
 }) => {
   const { lang } = useLanguage();
   const { isPro } = useSubscription();
@@ -160,6 +162,13 @@ export const TextToAudioPanel: React.FC<TextToAudioPanelProps> = ({
     title: string;
   } | null>(null);
   const [sendingToEditor, setSendingToEditor] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (initialScriptText && initialScriptText.trim()) {
+      setMode('single');
+      setText(initialScriptText.trim());
+    }
+  }, [initialScriptText]);
 
   // Clean up object URLs on replace/unmount
   useEffect(() => {

@@ -213,6 +213,7 @@ app.use('/api/', (req, res, next) => {
     req.path.startsWith('/generate-image') ||
     req.path.startsWith('/text-to-audio') ||
     req.path.startsWith('/print-design-suggest') ||
+    req.path.startsWith('/content-creator') ||
     req.path.startsWith('/media/watermark');
 
   let entry = requestCounts.get(ip);
@@ -1165,6 +1166,203 @@ Rules:
       success: false,
       code: 'GEMINI_UPSTREAM_ERROR',
       error: `AI print design suggestion failed: ${err?.message || 'Service temporarily unavailable'}`,
+    });
+  }
+});
+
+/**
+ * AI-powered YouTube / Facebook / Reels Script, Story & Thumbnail Generator (Gemini 4 Hydrogen)
+ */
+app.post('/api/content-creator', async (req, res) => {
+  const authCheck = await verifyAuthenticatedApiUser(req.headers.authorization);
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({
+      success: false,
+      code: authCheck.code,
+      error: authCheck.error,
+    });
+  }
+
+  if (!geminiAi) {
+    return res.status(503).json({
+      success: false,
+      code: 'GEMINI_NOT_CONFIGURED',
+      error: 'Creator AI Studio requires GEMINI_API_KEY configured on the server.',
+    });
+  }
+
+  const body = (req.body || {}) as Record<string, unknown>;
+  const topic = typeof body.topic === 'string' ? body.topic.trim().slice(0, 300) : '';
+  if (!topic) {
+    return res.status(400).json({
+      success: false,
+      error: 'Please enter a video topic or story idea first.',
+    });
+  }
+
+  const platformMap: Record<string, string> = {
+    youtube_video: 'YouTube Long-Form Video (16:9 horizontal, strong intro hook, retention pacing)',
+    youtube_shorts: 'YouTube Shorts (9:16 vertical, ultra-fast 3-sec hook, tight punchy pacing)',
+    facebook_video: 'Facebook Watch / In-Stream Video (16:9 or 4:5, share-worthy emotional or informative hook)',
+    facebook_reels: 'Facebook Reels (9:16 vertical, relatable mass-appeal storytelling & clear captions)',
+    instagram_reels: 'Instagram Reels (9:16 vertical, crisp aesthetic pacing, save/share trigger)',
+    story_series: 'Multi-Part Story / Episodic Reel Series (cliffhanger & narrative arc)',
+  };
+
+  const genreMap: Record<string, string> = {
+    storytelling: 'Emotional, suspenseful, or moral narrative story',
+    vlog_lifestyle: 'Relatable daily life / travel / food vlog narrative',
+    tech_tutorial: 'Clear step-by-step tech review, gadget guide, or how-to explainer',
+    motivational: 'Inspiring life lesson, mindset shift, or success story',
+    news_explainer: 'Crisp trending news / fact-check / deep-dive explainer',
+    comedy_skit: 'Funny relatable skit or witty commentary',
+    business_promo: 'High-converting local business / product storytelling promo',
+  };
+
+  const platform =
+    typeof body.platform === 'string' && platformMap[body.platform] ? body.platform : 'youtube_video';
+  const genre =
+    typeof body.genre === 'string' && genreMap[body.genre] ? body.genre : 'storytelling';
+  const tone = typeof body.tone === 'string' ? body.tone.trim().slice(0, 40) : 'energetic';
+  const duration = typeof body.duration === 'string' ? body.duration.trim().slice(0, 20) : '60s';
+  const language = body.language === 'hi' ? 'hi' : body.language === 'bn' ? 'bn' : 'en';
+  const targetAudience =
+    typeof body.targetAudience === 'string' ? body.targetAudience.trim().slice(0, 120) : '';
+
+  const langDesc =
+    language === 'bn'
+      ? 'Bengali (বাংলা লিপি — natural spoken West Bengal/Bangladesh creator style)'
+      : language === 'hi'
+      ? 'Hindi (हिन्दी देवनागरी — natural engaging Indian creator style)'
+      : 'English (clear conversational creator style)';
+
+  const sceneCountHint = duration === '30s' ? '4' : duration === '60s' ? '5' : duration === '3min' ? '6' : '7';
+
+  const prompt = `You are an expert YouTube & Facebook viral content scriptwriter, story director, and high-CTR thumbnail strategist.
+
+Target Platform: ${platformMap[platform]}
+Content Genre / Style: ${genreMap[genre]}
+Topic / Core Idea: "${topic}"
+Tone: ${tone}
+Target Duration: ${duration}
+Output Language for Titles, Hook, Story, Script, Captions & Thumbnail Text: ${langDesc}
+${targetAudience ? `Target Audience: ${targetAudience}` : ''}
+
+Create a complete, production-ready Creator Pack:
+1. "titleOptions": Exactly 3 scroll-stopping titles in the target language.
+2. "hook": A punchy first 3-5 seconds opening line that stops viewers from scrolling.
+3. "storySynopsis": A crisp 2-3 sentence story/narrative summary.
+4. "scenes": ${sceneCountHint} sequential scenes with "sceneNumber" (integer starting at 1), "timestamp" (e.g. "0:00 - 0:08"), "visualCue" (what to film or show on screen), "narration" (exact spoken dialogue/voiceover in target language), and "onScreenText" (short bold caption overlay).
+5. "fullNarrationScript": Clean, cohesive spoken voiceover script combining the hook, scenes, and CTA so a creator can read it or send it straight to Text-to-Audio voiceover.
+6. "ctaLine": Engaging Subscribe / Follow / Comment call-to-action in target language.
+7. "captionAndDescription": Ready-to-post YouTube description or Facebook post caption with hook & engagement question.
+8. "hashtags": 8 to 10 relevant hashtags (each starting with #).
+9. "thumbnailConcepts": Exactly 3 high-CTR thumbnail concepts:
+   - "conceptName": Short style name (e.g. "Shock & Mystery", "Bold Proof", "Emotional Story")
+   - "headlineText": Ultra-punchy 2 to 4 words max (in target language) for giant thumbnail typography
+   - "subBadgeText": 1 to 2 words kicker badge (e.g. "WATCH NOW", "নতুন রহস্য", "সতর্কতা")
+   - "cornerTag": Short tag like "EP 01", "FULL STORY", "100% REAL"
+   - "visualPrompt": Detailed English prompt for an AI image generator to create the thumbnail background scene (dramatic lighting, expressive subject/environment, clean space for headline text, NO text inside the image)
+   - "accentColor": High-contrast hex color like "#F59E0B", "#EF4444", "#10B981", "#38BDF8"
+   - "bgGradient": CSS linear-gradient string like "linear-gradient(135deg, #0f172a 0%, #7f1d1d 55%, #b91c1c 100%)"`;
+
+  try {
+    const response = await geminiAi.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            titleOptions: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            hook: { type: Type.STRING },
+            storySynopsis: { type: Type.STRING },
+            scenes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  sceneNumber: { type: Type.INTEGER },
+                  timestamp: { type: Type.STRING },
+                  visualCue: { type: Type.STRING },
+                  narration: { type: Type.STRING },
+                  onScreenText: { type: Type.STRING },
+                },
+                required: ['sceneNumber', 'timestamp', 'visualCue', 'narration', 'onScreenText'],
+              },
+            },
+            fullNarrationScript: { type: Type.STRING },
+            ctaLine: { type: Type.STRING },
+            captionAndDescription: { type: Type.STRING },
+            hashtags: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            thumbnailConcepts: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  conceptName: { type: Type.STRING },
+                  headlineText: { type: Type.STRING },
+                  subBadgeText: { type: Type.STRING },
+                  cornerTag: { type: Type.STRING },
+                  visualPrompt: { type: Type.STRING },
+                  accentColor: { type: Type.STRING },
+                  bgGradient: { type: Type.STRING },
+                },
+                required: [
+                  'conceptName',
+                  'headlineText',
+                  'subBadgeText',
+                  'cornerTag',
+                  'visualPrompt',
+                  'accentColor',
+                  'bgGradient',
+                ],
+              },
+            },
+          },
+          required: [
+            'titleOptions',
+            'hook',
+            'storySynopsis',
+            'scenes',
+            'fullNarrationScript',
+            'ctaLine',
+            'captionAndDescription',
+            'hashtags',
+            'thumbnailConcepts',
+          ],
+        },
+      },
+    });
+
+    const rawText = response.text || '{}';
+    const parsed = JSON.parse(rawText);
+    if (!parsed || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
+      return res.status(502).json({
+        success: false,
+        code: 'EMPTY_AI_RESPONSE',
+        error: 'AI returned an empty script. Please try again with a clearer topic.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      model: 'gemini-4-hydrogen',
+      bundle: parsed,
+    });
+  } catch (err: any) {
+    console.error('Gemini content-creator failed:', err?.message || err);
+    return res.status(502).json({
+      success: false,
+      code: 'GEMINI_UPSTREAM_ERROR',
+      error: `AI content script failed: ${err?.message || 'Service temporarily unavailable'}`,
     });
   }
 });
